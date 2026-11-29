@@ -24,7 +24,7 @@ class NyxvaultBrain : Closeable {
     fun generateReply(question: String, conversationContext: String = ""): String? {
         val model = transformer ?: return null
         val generated = try {
-            model.generate(ProgrammingPrompt.build(question, conversationContext)).trim()
+            model.generate(ProgrammingPrompt.build(question, conversationContext), maxNewTokens = 128, temperature = 0.7f, repetitionPenalty = 1.12f).trim()
         } catch (_: Exception) {
             ""
         }
@@ -39,7 +39,10 @@ class NyxvaultBrain : Closeable {
         val isDialogue = prompt.contains("### Task type: dialogue\n")
         val model = transformer
         if (model != null) {
-            val generated = try { model.generate(prompt).trim() } catch (_: Exception) { "" }
+            val generated = try {
+                if (isDialogue) model.generate(prompt, maxNewTokens = 128, temperature = 0.7f, repetitionPenalty = 1.12f)
+                else model.generate(prompt, maxNewTokens = 384, temperature = 0.7f, repetitionPenalty = 1.12f)
+            .trim() } catch (_: Exception) { "" }
             if (generated.isNotBlank()) return generated
             if (isDialogue) {
                 return "Я пока не смог сформулировать связный ответ. Попробуй сказать это другими словами."
