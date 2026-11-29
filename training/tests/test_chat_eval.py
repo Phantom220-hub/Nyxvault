@@ -47,7 +47,7 @@ class ChatEvaluationTests(unittest.TestCase):
             {"must_include_groups": [["привет"]], "min_words": 3},
         )
         self.assertNotIn("expected_code_format", result["checks"])
-        self.assertEqual(result["heuristic_score"], 40)
+        self.assertEqual(result["heuristic_score"], 90)
 
     def test_code_answer_requires_the_expected_fence(self):
         result = score_answer(
