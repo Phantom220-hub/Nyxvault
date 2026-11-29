@@ -36,7 +36,7 @@ class NyxvaultBrain : Closeable {
         MathSolver.solve(question)?.let { return it }
 
         val prompt = ProgrammingPrompt.build(question, conversationContext)
-        val isDialogue = prompt.contains("### Task type: dialogue\\n")
+        val isDialogue = prompt.contains("### Task type: dialogue\n")
         val model = transformer
         if (model != null) {
             val generated = try { model.generate(prompt).trim() } catch (_: Exception) { "" }
@@ -56,7 +56,7 @@ class NyxvaultBrain : Closeable {
             val answer = examples[ranked.index].answer
             val framing = IntelligenceEngine.formatKnowledgeAnswer(question, answer, ranked.score)
             val caution = IntelligenceEngine.uncertainty(ranked.score)
-            return if (caution.isBlank()) framing else "$framing\\n\\n$caution"
+            return if (caution.isBlank()) framing else "$framing\n\n$caution"
         }
 
         return "Я пока не нашёл достаточно надёжного ответа в локальной базе. Добавь проверенное объяснение через Teacher Mode."
