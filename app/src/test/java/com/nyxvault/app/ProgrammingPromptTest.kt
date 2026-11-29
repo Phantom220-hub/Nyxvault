@@ -29,8 +29,15 @@ class ProgrammingPromptTest {
         val prompt = ProgrammingPrompt.build("Привет!")
         assertTrue(prompt.contains("### Level: 1"))
         assertTrue(prompt.contains("### Topic: input-output"))
-        assertTrue(prompt.contains("### Task type: explain"))
-        assertTrue(prompt.contains("### Language: python"))
+        assertTrue(prompt.contains("### Task type: dialogue"))
+        assertTrue(prompt.contains("### Language: ru"))
+    }
+
+    @Test
+    fun multiPartGreetingStillUsesNaturalDialogueRouting() {
+        val prompt = ProgrammingPrompt.build("Привет, как тебя зовут?")
+        assertTrue(prompt.contains("### Task type: dialogue"))
+        assertTrue(prompt.contains("### Language: ru"))
     }
 
     @Test
@@ -40,7 +47,7 @@ class ProgrammingPromptTest {
         )
         assertTrue(prompt.contains("### Topic: variables-and-types"))
         assertTrue(prompt.contains("### Task type: explain"))
-        assertTrue(prompt.contains("### Language: python"))
+        assertTrue(prompt.contains("### Language: ru"))
     }
 
     @Test
@@ -48,7 +55,7 @@ class ProgrammingPromptTest {
         val prompt = ProgrammingPrompt.build("Чем тип int отличается от str в Python?")
         assertTrue(prompt.contains("### Topic: variables-and-types"))
         assertTrue(prompt.contains("### Task type: explain"))
-        assertTrue(prompt.contains("### Language: python"))
+        assertTrue(prompt.contains("### Language: ru"))
     }
 
 
