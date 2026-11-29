@@ -7,6 +7,7 @@ import hashlib
 import json
 import random
 import re
+import sys
 import unicodedata
 from collections import Counter
 from pathlib import Path
@@ -14,6 +15,11 @@ from pathlib import Path
 from datasets import load_dataset
 from huggingface_hub import HfApi
 from tokenizers import Tokenizer
+
+# Direct script execution puts training/ rather than the repository root on sys.path.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from training.data_schema import normalize_record, validate_record
 
