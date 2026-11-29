@@ -71,8 +71,15 @@ jobs:
       - name: Install CPU training and ONNX export dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install numpy tokenizers onnx onnxruntime onnxscript
+          python -m pip install numpy tokenizers onnx onnxruntime onnxscript datasets huggingface_hub
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Import exactly 39,000 CC0 Russian dialogue pairs
+        run: |
+          python training/import_tiny_russian_dialogs.py \
+            --output /tmp/nyx-next/tiny_russian_dialogs_39k.jsonl \
+            --tokenizer /tmp/nyx-current/tokenizer.json \
+            --count 39000 --seed 39000
 
       - name: Extend the canonical corpus with new main-branch data
         env:
@@ -125,6 +132,7 @@ jobs:
           data_files=sorted(data_root.glob("*.jsonl"))
           priority=[
               "russian_multi_turn_sft.jsonl",
+              "russian_word_sense_sft.jsonl",
               "chat_and_python_basics.jsonl",
               "russian_dialogue_sft.jsonl",
               "chat_russian_balanced_v1.jsonl",
@@ -135,6 +143,10 @@ jobs:
           # previous archive, so fixed metadata reaches the next training run.
           for path in ordered:
               add_file(path,path.name)
+          external_dialogue=Path("/tmp/nyx-next/tiny_russian_dialogs_39k.jsonl")
+          if not external_dialogue.is_file():
+              raise SystemExit("The curated 39k Russian dialogue set was not created")
+          add_file(external_dialogue,"tiny_russian_dialogs_39k")
           add_file(prior,"previous_canonical_corpus",True)
           if len(rows)<500:
               raise SystemExit(f"Unified corpus unexpectedly small: {len(rows)}")
@@ -145,7 +157,8 @@ jobs:
               "total_records":len(rows),
               "unique_tasks":len(seen_tasks),
               "rejected":dict(rejected),
-              "training_sources":["previous canonical bundle","training/data/*.jsonl on main"],
+              "training_sources":["previous canonical bundle","training/data/*.jsonl on main","GlayAI/Tiny-Russian-Dialogs CC0 curated sample"],
+              "external_datasets":[json.loads(Path("/tmp/nyx-next/tiny_russian_dialogs_39k.meta.json").read_text(encoding="utf-8"))],
               "tokenizer_vocab_size":tok.get_vocab_size()
           }
           Path("/tmp/nyx-next/corpus_report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
@@ -168,11 +181,12 @@ jobs:
               raise SystemExit("Canonical checkpoint has no optimizer state; cannot safely resume training")
           if checkpoint["vocab_size"]!=tokenizer.get_vocab_size():
               raise SystemExit("Canonical model and tokenizer vocabulary mismatch")
-          train,valid,groups,_=make_samples(Path("/tmp/nyx-next/training_corpus.jsonl"),tokenizer,512,2026)
+          start=int(checkpoint.get("step",-1))+1
+          sampling_seed=2026+start
+          train,valid,groups,_=make_samples(Path("/tmp/nyx-next/training_corpus.jsonl"),tokenizer,512,sampling_seed)
           if len(train)<300 or len(valid)<50:
               raise SystemExit(f"Insufficient examples: train={len(train)} validation={len(valid)}")
-          start=int(checkpoint.get("step",-1))+1
-          print(json.dumps({"resume_from_step":start,"new_steps":800,"train":len(train),"validation":len(valid),"groups":groups},ensure_ascii=False,indent=2))
+          print(json.dumps({"resume_from_step":start,"new_steps":800,"sampling_seed":sampling_seed,"train":len(train),"validation":len(valid),"groups":groups},ensure_ascii=False,indent=2))
           Path("/tmp/nyx-next/step_plan.json").write_text(json.dumps({"start_step":start,"target_step":start+800},indent=2))
           PY
 
@@ -191,6 +205,7 @@ jobs:
             --batch-size 2 --grad-accum-steps 2 \
             --block-size 512 --lr 1e-5 --warmup-steps 5 \
             --eval-every 20 --save-every 100 \
+            --seed "$((2026 + START_STEP))" \
             --reset-best-loss --allow-cpu \
             --out /tmp/nyx-next/checkpoints
           cp "/tmp/nyx-next/checkpoints/sft_step_${TARGET_STEP}.pt" /tmp/nyx-next/model.pt
@@ -299,6 +314,7 @@ jobs:
               "checkpoint_internal_step":int(ckpt.get("step",-1))+1,
               "new_joint_sft_updates":800,
               "dialogue_sampling_repeat":6,
+              "synthetic_dialogue_sampling_cap_per_stage":6000,
               "continuous_training":"resumed directly from the previous bundle's model.pt including optimizer state",
               "training_corpus":report,
               "checkpoint_sha256":hashlib.sha256((dst/"model.pt").read_bytes()).hexdigest(),
