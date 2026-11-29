@@ -51,6 +51,13 @@ class ProgrammingPromptTest {
     }
 
     @Test
+    fun tellMeAboutPromptUsesExplanationInsteadOfDialogue() {
+        val prompt = ProgrammingPrompt.build("Расскажи о квантовой хромодинамике.")
+        assertTrue(prompt.contains("### Task type: explain"))
+        assertTrue(prompt.contains("### Language: ru"))
+    }
+
+    @Test
     fun explainingIntAndStrUsesTheVariablesTopic() {
         val prompt = ProgrammingPrompt.build("Чем тип int отличается от str в Python?")
         assertTrue(prompt.contains("### Topic: variables-and-types"))
