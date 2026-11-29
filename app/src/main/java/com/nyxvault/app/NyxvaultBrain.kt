@@ -40,9 +40,16 @@ class NyxvaultBrain : Closeable {
         val model = transformer
         if (model != null) {
             val generated = try {
-                if (isDialogue) model.generate(prompt, maxNewTokens = 128, temperature = 0.7f, repetitionPenalty = 1.12f)
-                else model.generate(prompt, maxNewTokens = 384, temperature = 0.7f, repetitionPenalty = 1.12f)
-            .trim() } catch (_: Exception) { "" }
+                (
+                    if (isDialogue) model.generate(
+                        prompt, maxNewTokens = 128, temperature = 0.7f, repetitionPenalty = 1.12f
+                    ) else model.generate(
+                        prompt, maxNewTokens = 384, temperature = 0.7f, repetitionPenalty = 1.12f
+                    )
+                ).trim()
+            } catch (_: Exception) {
+                ""
+            }
             if (generated.isNotBlank()) return generated
             if (isDialogue) {
                 return "Я пока не смог сформулировать связный ответ. Попробуй сказать это другими словами."
