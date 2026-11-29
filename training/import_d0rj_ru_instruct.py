@@ -94,16 +94,44 @@ def make_instruction(messages: list[dict[str, str]]) -> str:
     return "Предыдущий контекст:\n" + "\n".join(lines) + "\n\nПользователь: " + user_message
 
 
+def detect_topic_and_type(question: str) -> tuple[str, str]:
+    text = question.casefold()
+    topic = "general-conversation"
+    if any(term in text for term in ("переменн", "тип int", "тип str", " int ", " str ")):
+        topic = "variables-and-types"
+    elif any(term in text for term in ("цикл", " for ", " while ")):
+        topic = "loops"
+    elif "функци" in text:
+        topic = "functions-basics"
+    elif "спис" in text or "list" in text:
+        topic = "lists-and-indexing"
+    elif "словар" in text or "dict" in text:
+        topic = "dicts-and-sets"
+    elif "ошиб" in text:
+        topic = "reading-error-messages"
+
+    asks_explanation = any(term in text for term in (
+        "объясни", "объясните", "поясни", "что такое", "что значит",
+        "что означает", "почему", "чем ", "для чего", "зачем",
+        "как работает", "как устроен", "в чем разница", "в чём разница",
+        "расскажи о", "расскажите о", "расскажи про", "расскажите про"
+    ))
+    task_type = "explain" if topic != "general-conversation" or asks_explanation else "dialogue"
+    return topic, task_type
+
+
 def to_record(instruction: str, answer: str, source: str, revision: str) -> dict:
     identity = hashlib.sha256(
         (instruction.casefold() + "\0" + answer + "\0" + source).encode("utf-8")
     ).hexdigest()[:20]
+    last_question = instruction.rsplit("Пользователь: ", 1)[-1]
+    topic, task_type = detect_topic_and_type(last_question)
     return {
         "id": "d0rjru_" + identity,
         "level": 1,
         "language": "ru",
-        "topic": "general-conversation",
-        "type": "dialogue",
+        "topic": topic,
+        "type": task_type,
         "instruction": instruction,
         "output": answer,
         "license": "apache-2.0",
