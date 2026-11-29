@@ -8,7 +8,17 @@ All model source code and training data live in this repository. The current mod
 - `training/finetune_instructions.py` performs resumable SFT and restores optimizer/RNG state from the canonical checkpoint.
 - `.github/workflows/model-inference-test.yml` is the only active model-training workflow. It reads the root bundle from Git LFS, adds validated data from `training/data/*.jsonl`, resumes directly from the bundle's `model.pt`, exports and checks ONNX inference, then updates the same `NYXVAULT_MODEL.zip` in `main`.
 - Push new JSONL training examples to `training/data/`, or start the workflow with GitHub Actions `workflow_dispatch`. Do not start separate SFT pipelines or publish independent checkpoint artifacts/releases.
-- The latest curated chat data is `training/data/chat_russian_balanced_v1.jsonl`; it is intended to improve ordinary Russian responses, not to claim that the model is already conversationally reliable.
+- Curated Russian training data includes `training/data/chat_russian_balanced_v1.jsonl` and `training/data/russian_dialogue_sft.jsonl`. The latter contains 73 records; 11 duplicate tasks were filtered when the current corpus was built. Dataset presence does not mean the model has learned those examples until an SFT run completes.
+
+## Latest canonical checkpoint — 2026-11-29
+
+- Workflow run #8 completed successfully: [GitHub Actions run](https://github.com/Phantom220-hub/Nyxvault/actions/runs/46230612977).
+- The single canonical checkpoint resumed from internal SFT step 200 and completed 100 further updates, ending at internal step 300.
+- Unified corpus: 3,177 unique records (2,902 train, 275 validation).
+- Architecture: 6,918,144 parameters, 6 Transformer blocks, width 256, 8 attention heads, context 512, vocabulary 8,000. Training changes weight values, not the parameter count.
+- ONNX export: 35.99 MB. Complete LFS bundle: 207,559,233 bytes.
+- `base_step_600_backup.pt` remains in the bundle. The Android APK was not rebuilt.
+- Current generated sample responses are still incoherent. Workflow success confirms training/export/package operations, not chat-quality improvement.
 
 ## Tokenizer parity and live chat diagnostics
 
