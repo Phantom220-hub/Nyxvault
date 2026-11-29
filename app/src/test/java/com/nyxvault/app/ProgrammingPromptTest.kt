@@ -25,10 +25,10 @@ class ProgrammingPromptTest {
 
 
     @Test
-    fun greetingUsesTheSameMetadataAsTheTrainingChatExamples() {
+    fun greetingUsesGeneralConversationTopicFromTrainingCorpus() {
         val prompt = ProgrammingPrompt.build("Привет!")
         assertTrue(prompt.contains("### Level: 1"))
-        assertTrue(prompt.contains("### Topic: input-output"))
+        assertTrue(prompt.contains("### Topic: general-conversation"))
         assertTrue(prompt.contains("### Task type: dialogue"))
         assertTrue(prompt.contains("### Language: ru"))
     }
