@@ -81,6 +81,14 @@ def main() -> None:
     if not revision:
         raise SystemExit("Could not resolve an immutable Hugging Face dataset revision.")
 
+    card_data = getattr(info, "card_data", None)
+    declared_license = getattr(card_data, "license", None) if card_data is not None else None
+    dataset_tags = set(getattr(info, "tags", None) or [])
+    if str(declared_license or "").lower() != EXPECTED_LICENSE and "license:cc0-1.0" not in dataset_tags:
+        raise SystemExit(
+            f"Dataset license changed or is not verifiable: card={declared_license!r}, tags={sorted(dataset_tags)}"
+        )
+
     dataset = load_dataset(DATASET_ID, split="train", revision=revision)
     columns = set(dataset.column_names)
     if not {"q", "a"}.issubset(columns):
