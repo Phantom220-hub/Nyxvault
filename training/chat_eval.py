@@ -52,8 +52,9 @@ def score_answer(answer: str, case: dict[str, Any]) -> dict[str, Any]:
         ) and not re.search(r"\b(\w+)(?:\s+\1){3,}\b", text, re.IGNORECASE),
         "minimum_answer_length": len(words) >= int(case.get("min_words", 3)),
         "contains_expected_concept_words": not missing_groups,
-        "expected_code_format": expected_code_format,
     }
+    if expected_code_language:
+        checks["expected_code_format"] = expected_code_format
     points = sum(CHECK_WEIGHTS[name] for name, passed in checks.items() if passed)
     return {
         "checks": checks,
@@ -180,7 +181,7 @@ def run_evaluation(
             item["checks"]["contains_expected_concept_words"] for item in case_results
         ),
         "expected_code_format_passes": sum(
-            item["checks"]["expected_code_format"] for item in case_results
+            item["checks"].get("expected_code_format", False) for item in case_results
         ),
         "minimum_length_passes": sum(
             item["checks"]["minimum_answer_length"] for item in case_results
