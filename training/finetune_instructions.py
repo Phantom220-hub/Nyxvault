@@ -95,7 +95,7 @@ def make_samples(path: Path, tokenizer, block_size: int, seed: int, focus_dialog
         raw_train = value["train"]
         if key == "synthetic_dialogue":
             # Keep all 39k rows in the canonical corpus, but train on a rotating
-            # 6k slice per stage. The stage seed changes as the checkpoint advances.
+            # 1.5k slice per stage because this synthetic source has repetitive templates.
             cap = 1500
             chooser = random.Random(seed + 39000)
             selected_train = chooser.sample(raw_train, cap) if len(raw_train) > cap else list(raw_train)
