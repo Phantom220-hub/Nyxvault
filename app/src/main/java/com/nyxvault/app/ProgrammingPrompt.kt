@@ -60,7 +60,6 @@ object ProgrammingPrompt {
             taskType = "design"
         } else {
             if (ordinaryConversation) {
-                level = 1
                 topic = when {
                     text.contains("перем") || text.contains("тип int") ||
                         text.contains("тип str") || text.contains(" int ") ||
@@ -73,6 +72,7 @@ object ProgrammingPrompt {
                     text.contains("ошиб") -> "reading-error-messages"
                     else -> "general-conversation"
                 }
+                level = if (topic == "dicts-and-sets") 2 else 1
                 val asksForExplanation = listOf(
                     "объясни", "объясните", "поясни", "что такое", "что значит", "что означает", "почему", "чем ",
                     "расскажи о", "расскажите о", "расскажи про", "расскажите про",
