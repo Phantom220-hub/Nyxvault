@@ -47,13 +47,13 @@ class SftTokenAlignmentTests(unittest.TestCase):
         }
         self.assertEqual(
             render_prompt(record),
-            "### Level: 1\\n"
-            "### Topic: general-conversation\\n"
-            "### Task type: dialogue\\n"
-            "### Language: ru\\n"
-            "### Task\\n"
-            "Привет, как у тебя дела?\\n"
-            "### Solution\\n",
+            "### Level: 1\n"
+            "### Topic: general-conversation\n"
+            "### Task type: dialogue\n"
+            "### Language: ru\n"
+            "### Task\n"
+            "Привет, как у тебя дела?\n"
+            "### Solution\n",
         )
 
 
