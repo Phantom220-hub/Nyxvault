@@ -1,7 +1,7 @@
 import unittest
 
 from training.data_schema import render_prompt
-from training.finetune_instructions import build_sft_sample
+from training.sft_alignment import build_sft_sample
 
 
 class SftTokenAlignmentTests(unittest.TestCase):
