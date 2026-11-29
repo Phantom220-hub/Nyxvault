@@ -8,7 +8,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("--input",default="training_data/train.txt")
     p.add_argument("--output",default="artifacts/tokenizer.json")
-    p.add_argument("--vocab-size",type=int,default=12000)
+    p.add_argument("--vocab-size",type=int,default=8000)
     a=p.parse_args()
     src=Path(a.input)
     if not src.exists() or src.stat().st_size < 1000:
