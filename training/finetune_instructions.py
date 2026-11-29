@@ -57,9 +57,10 @@ def make_samples(path: Path, tokenizer, block_size: int, seed: int):
                 labels[:max(0, len(prompt_ids) - 1)] = [-100] * max(0, len(prompt_ids) - 1)
                 # Keep sequences compact; batch() pads dynamically.
                 sample = (input_ids, labels)
-                # Use the actual task type, not arbitrary tag order, for stratification.
-                # Dialogue is deliberately its own category so it can be balanced below.
-                category = rec["type"]
+                # Keep dialogue separate while combining sparse technical task types.
+                # Several code task types have only one example and cannot form their
+                # own train/validation split.
+                category = "dialogue" if rec["type"] == "dialogue" else "non_dialogue"
                 bucket = int(hashlib.sha256(rec["id"].encode()).hexdigest()[:8], 16) % 10
                 buckets[category]["valid" if bucket == 0 else "train"].append(sample)
             except Exception as exc:
