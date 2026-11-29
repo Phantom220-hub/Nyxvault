@@ -139,6 +139,38 @@ def load_cases(path: str | Path) -> list[dict[str, Any]]:
     return cases
 
 
+def validate_model_tokenizer_contract(session: Any, tokenizer: Tokenizer) -> dict[str, Any]:
+    """Check the exact ONNX interface consumed by both Python and Android."""
+    inputs = session.get_inputs()
+    outputs = session.get_outputs()
+    if len(inputs) != 1 or inputs[0].name != "input_ids":
+        raise ValueError("ONNX model must expose exactly one input named 'input_ids'")
+    if inputs[0].type != "tensor(int64)":
+        raise ValueError(f"ONNX input_ids must be int64, got {inputs[0].type}")
+    logits = next((item for item in outputs if item.name == "logits"), None)
+    if logits is None:
+        raise ValueError("ONNX model is missing its 'logits' output")
+    shape = logits.shape
+    vocab_size = tokenizer.get_vocab_size()
+    output_vocab = shape[-1] if shape else None
+    if isinstance(output_vocab, int) and output_vocab != vocab_size:
+        raise ValueError(
+            f"ONNX/tokenizer vocabulary mismatch: logits={output_vocab}, tokenizer={vocab_size}"
+        )
+    for token in ("[UNK]", "[EOS]"):
+        if tokenizer.token_to_id(token) is None:
+            raise ValueError(f"Tokenizer is missing required token {token}")
+    return {
+        "input_name": inputs[0].name,
+        "input_type": inputs[0].type,
+        "logits_name": logits.name,
+        "logits_vocab_size": output_vocab,
+        "tokenizer_vocab_size": vocab_size,
+        "unk_id": tokenizer.token_to_id("[UNK]"),
+        "eos_id": tokenizer.token_to_id("[EOS]"),
+    }
+
+
 def run_evaluation(
     model_path: str | Path,
     tokenizer_path: str | Path,
@@ -149,6 +181,8 @@ def run_evaluation(
 ) -> dict[str, Any]:
     tokenizer = Tokenizer.from_file(str(tokenizer_path))
     session = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+    contract = validate_model_tokenizer_contract(session, tokenizer)
+    print("ONNX/tokenizer contract:", json.dumps(contract, ensure_ascii=False))
     case_results = []
     for index, case in enumerate(load_cases(cases_path)):
         answer, generated_tokens = generate(
