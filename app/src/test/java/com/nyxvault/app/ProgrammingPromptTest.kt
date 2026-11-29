@@ -76,6 +76,15 @@ class ProgrammingPromptTest {
         assertTrue(prompt.contains("### Language: javascript"))
     }
 
+
+    @Test
+    fun dictionaryExplanationUsesCurriculumLevelTwo() {
+        val prompt = ProgrammingPrompt.build("Объясни, что такое словарь в Python.")
+        assertTrue(prompt.contains("### Level: 2"))
+        assertTrue(prompt.contains("### Topic: dicts-and-sets"))
+        assertTrue(prompt.contains("### Task type: explain"))
+    }
+
     @Test
     fun previousContextIsKeptInsideTheTaskSection() {
         val prompt = ProgrammingPrompt.build("Добавь сохранение", "У нас уже есть игра на Godot.")
