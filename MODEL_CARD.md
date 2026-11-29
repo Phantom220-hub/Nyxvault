@@ -9,7 +9,7 @@ NYXVAULT is an experimental programming-focused language model and Android appli
 The current training configuration in `training/train.py` is:
 
 - Architecture: decoder-only GPT-style Transformer
-- Trainable parameters: 6,918,144 with the current 8,000-token vocabulary
+- Trainable parameters: **6,918,144** with the current 8,000-token vocabulary
 - Width: 256
 - Attention heads: 8
 - Transformer blocks: 6
@@ -19,7 +19,7 @@ The current training configuration in `training/train.py` is:
 - Base training target: 5,000 optimizer update steps
 - Checkpoint format: PyTorch `.pt`
 
-The architecture and parameter count describe the current configured model, not a claim that it matches the capability of a large pretrained coding model.
+The parameter count is fixed by the architecture and vocabulary. Fine-tuning changes the numerical values of those parameters; it does not increase the parameter count. The architecture and parameter count do not imply capability comparable to a large pretrained coding model.
 
 ## Observed base-training checkpoint
 
@@ -36,6 +36,7 @@ These numbers are user-reported Colab results, not independently reproduced by t
 The active repository includes:
 - `training/data/programming_seed.jsonl`: 103 starter programming records.
 - `training/data/code_projects_seed.jsonl`: 18 original structured coding/project records.
+- `training/data/russian_dialogue_sft.jsonl`: 73 curated Russian dialogue and programming-explanation records; 11 duplicate tasks were removed when the unified corpus was assembled, so 62 distinct records from this file were newly included in the latest corpus.
 - `data/knowledge.jsonl`: local app knowledge corpus.
 - `training/generate_instruction_dataset.py`: creates 5,000 instruction examples, distributed equally across Python, JavaScript/TypeScript, algorithms, debugging, and Godot/GDScript.
 - `training/finetune_instructions.py`: supervised instruction fine-tuning (SFT) with prompt-token loss masking and resumable SFT checkpoints.
@@ -55,7 +56,20 @@ The consolidation used three compatible SFT checkpoints that shared `sft_step_50
 
 Their task-vector deltas from the common parent were averaged, then jointly fine-tuned for 100 additional optimizer updates on a validated, de-duplicated corpus of 2,961 records. The final checkpoint is the result of that joint stage; it is not a literal sequential addition of every sibling's step counter.
 
-The initial consolidated checkpoint has an internal joint-stage step of 100. The base step-600 checkpoint is preserved separately inside the same archive as a read-only backup.
+The initial consolidated checkpoint had an internal joint-stage step of 100. Two subsequent continuous SFT runs each added 100 updates, bringing the current checkpoint's internal SFT step to 300. The most recent run resumed from the previous canonical `model.pt` at internal step 200 and completed steps 201–300. The base step-600 checkpoint is preserved separately inside the same archive as a read-only backup.
+
+## Latest canonical update — 2026-11-29
+
+GitHub Actions run [#8](https://github.com/Phantom220-hub/Nyxvault/actions/runs/46230612977) completed successfully and updated the same root-level Git LFS object in commit `b8733b51851fa01cebdb2314c341d26e0d37787e`.
+
+- The SFT checkpoint resumed from internal step 200 and completed 100 additional optimizer updates through step 300.
+- The unified corpus now contains 3,177 unique records: 2,902 training examples and 275 validation examples.
+- The tokenizer vocabulary remains 8,000; its dictionary was not replaced or expanded.
+- The Android ONNX export is approximately 35.99 MB.
+- The complete canonical ZIP is 207,559,233 bytes (about 207.6 MB decimal), including the checkpoint, ONNX model, tokenizers, corpus, manifest, inference checks and base backup.
+- The manifest records the new checkpoint SHA-256 as `7353d5bdff9c21cb0a368a0305cd2fa7ad53be5b753d46c2a417b7202fe2df58`.
+
+The workflow's technical inference smoke check finished, but its sample outputs remained incoherent: the greeting prompt produced code-like text, the tokenizer explanation was garbled, and the calculator response was only code fences. Passing the workflow means training, export, ZIP integrity and Git LFS publication completed; it does **not** demonstrate useful conversational or coding quality.
 
 ## Active training process
 
@@ -75,4 +89,4 @@ The single current model package is `main/NYXVAULT_MODEL.zip` (Git LFS). Retriev
 
 ## Observed inference quality
 
-The first consolidated ONNX inference checks produced non-empty output for greeting, tokenizer, calculator and Godot prompts, but the generated text was still incoherent and did not pass a semantic-quality check. These were technical export/generation checks, not proof of useful conversation or programming ability. The model remains experimental and needs substantially more high-quality training and evaluation before it can be considered reliable.
+The latest model still fails practical chat-quality checks. Responses to greetings, explanations and code requests remain incoherent, even though the training and export workflow succeeds. The model remains experimental and needs substantially more high-quality, diverse instruction data, improved evaluation and further training before it can be considered reliable.
