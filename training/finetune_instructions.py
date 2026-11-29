@@ -22,6 +22,29 @@ def byte_state(value: Any) -> torch.Tensor:
     return torch.as_tensor(value, dtype=torch.uint8, device="cpu").contiguous()
 
 
+def build_sft_sample(prompt_ids, answer_ids, eos_id: int, block_size: int):
+    """Create next-token inputs/labels, masking prompt tokens but training answer + EOS."""
+    response = list(answer_ids) + [int(eos_id)]
+    if len(response) > block_size - 8:
+        raise ValueError(f"answer exceeds block_size={block_size}")
+    max_prompt_tokens = block_size + 1 - len(response)
+    prompt = list(prompt_ids)[-max_prompt_tokens:]
+    if not prompt:
+        raise ValueError("prompt tokenization is empty")
+    joined = prompt + response
+    input_ids = joined[:-1]
+    labels = joined[1:]
+    # Label index i predicts joined[i + 1]. Mask predictions that still belong
+    # to the prompt; the first answer token and final EOS must remain trainable.
+    prompt_target_count = len(prompt) - 1
+    labels[:prompt_target_count] = [-100] * prompt_target_count
+    if labels[prompt_target_count] != response[0] or labels[-1] != int(eos_id):
+        raise AssertionError("SFT target alignment is invalid")
+    if len(input_ids) != len(labels) or len(input_ids) > block_size:
+        raise AssertionError("SFT input/label lengths exceed model context")
+    return input_ids, labels
+
+
 def make_samples(path: Path, tokenizer, block_size: int, seed: int, focus_dialogue: bool = False):
     eos_id, pad_id = tokenizer.token_to_id("[EOS]"), tokenizer.token_to_id("[PAD]")
     if eos_id is None or pad_id is None:
@@ -46,15 +69,10 @@ def make_samples(path: Path, tokenizer, block_size: int, seed: int, focus_dialog
                 seen_ids.add(rec["id"])
                 seen_tasks.add(task_key)
                 prompt_ids = tokenizer.encode(render_prompt(rec)).ids
-                answer_ids = tokenizer.encode(rec["output"]).ids + [eos_id]
-                if len(answer_ids) > block_size - 8:
-                    raise ValueError(f"answer exceeds block_size={block_size}")
-                prompt_ids = prompt_ids[-(block_size + 1 - len(answer_ids)):]
-                if not prompt_ids:
-                    raise ValueError("prompt tokenization is empty")
-                joined = prompt_ids + answer_ids
-                input_ids, labels = joined[:-1], joined[1:]
-                labels[:max(0, len(prompt_ids) - 1)] = [-100] * max(0, len(prompt_ids) - 1)
+                answer_ids = tokenizer.encode(rec["output"]).ids
+                input_ids, labels = build_sft_sample(
+                    prompt_ids, answer_ids, eos_id, block_size
+                )
                 # Keep sequences compact; batch() pads dynamically.
                 sample = (input_ids, labels)
                 # In the first project phase, train only natural-language chat and
