@@ -71,8 +71,9 @@ def generate(
     *,
     seed: int,
     max_new_tokens: int,
-    temperature: float = 0.8,
-    top_k: int = 12,
+    temperature: float = 0.7,
+    top_k: int = 20,
+    repetition_penalty: float = 1.12,
 ) -> tuple[str, int]:
     ids = tokenizer.encode(prompt).ids[-512:]
     if not ids:
@@ -84,10 +85,15 @@ def generate(
     for _ in range(max_new_tokens):
         context = np.asarray([ids[-512:]], dtype=np.int64)
         logits = session.run(["logits"], {"input_ids": context})[0][0, -1]
-        k = min(top_k, len(logits))
-        candidates = np.argpartition(logits, -k)[-k:]
-        candidates = sorted(candidates.tolist(), key=lambda idx: float(logits[idx]), reverse=True)
-        scaled = [float(logits[idx]) / max(temperature, 0.05) for idx in candidates]
+        adjusted = logits.copy()
+        penalty = min(max(repetition_penalty, 1.0), 1.5)
+        for token_id in set(generated[-64:]):
+            value = float(adjusted[token_id])
+            adjusted[token_id] = value / penalty if value >= 0 else value * penalty
+        k = min(top_k, len(adjusted))
+        candidates = np.argpartition(adjusted, -k)[-k:]
+        candidates = sorted(candidates.tolist(), key=lambda idx: float(adjusted[idx]), reverse=True)
+        scaled = [float(adjusted[idx]) / max(temperature, 0.05) for idx in candidates]
         peak = max(scaled)
         weights = [math.exp(value - peak) for value in scaled]
         draw = rng.random() * sum(weights)
