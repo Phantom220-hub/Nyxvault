@@ -34,29 +34,32 @@ class NyxvaultBrain : Closeable {
     fun answer(question: String, examples: List<Example>, conversationContext: String = ""): String {
         LinearEquationSolver.solve(question)?.let { return it }
         MathSolver.solve(question)?.let { return it }
-        KnowledgeReasoner.answer(question, examples)?.let { return it }
 
+        val prompt = ProgrammingPrompt.build(question, conversationContext)
+        val isDialogue = prompt.contains("### Task type: dialogue\\n")
+        val model = transformer
+        if (model != null) {
+            val generated = try { model.generate(prompt).trim() } catch (_: Exception) { "" }
+            if (generated.isNotBlank()) return generated
+            if (isDialogue) {
+                return "Я пока не смог сформулировать связный ответ. Попробуй сказать это другими словами."
+            }
+        } else if (isDialogue) {
+            return "Локальная модель NYXVAULT ещё не загружена, поэтому я не могу сгенерировать ответ."
+        }
+
+        // Retrieval is a fallback for technical questions only. Natural conversation
+        // is handled by the Transformer rather than copied from a memorized FAQ row.
+        KnowledgeReasoner.answer(question, examples)?.let { return it }
         val ranked = IntelligenceEngine.rank(question, examples.map { it.question })
         if (ranked != null && ranked.score >= 0.16) {
             val answer = examples[ranked.index].answer
             val framing = IntelligenceEngine.formatKnowledgeAnswer(question, answer, ranked.score)
             val caution = IntelligenceEngine.uncertainty(ranked.score)
-            return if (caution.isBlank()) framing else "$framing\n\n$caution"
+            return if (caution.isBlank()) framing else "$framing\\n\\n$caution"
         }
 
-        val model = transformer
-        if (model != null) {
-            val prompt = ProgrammingPrompt.build(question, conversationContext)
-            val generated = try { model.generate(prompt).trim() } catch (_: Exception) { "" }
-            if (generated.isNotBlank()) {
-                return "ЭКСПЕРИМЕНТАЛЬНЫЙ ОТВЕТ NYXVAULT\n$generated\n\n" +
-                    "Ответ создан локальной обученной моделью. Проверь код и важные факты перед использованием."
-            }
-        }
-
-        return "Я пока не нашёл достаточно надёжного ответа в локальной базе.\n\n" +
-            "Добавь проверенное объяснение через Teacher Mode. Когда обученная Transformer-модель будет импортирована, " +
-            "я смогу использовать её для генерации чернового ответа."
+        return "Я пока не нашёл достаточно надёжного ответа в локальной базе. Добавь проверенное объяснение через Teacher Mode."
     }
 
     override fun close() {
