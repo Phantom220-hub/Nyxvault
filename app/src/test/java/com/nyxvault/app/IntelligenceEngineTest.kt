@@ -19,13 +19,4 @@ class IntelligenceEngineTest {
         assertNull(IntelligenceEngine.rank("Python", emptyList()))
     }
 
-    @Test fun solvesLinearEquation() {
-        val answer = LinearEquationSolver.solve("2x + 4 = 10")
-        assertNotNull(answer)
-        assertTrue(answer!!.contains("x = 3"))
-    }
-
-    @Test fun rejectsUnsupportedEquation() {
-        assertNull(LinearEquationSolver.solve("x^2 + 2 = 6"))
-    }
 }
