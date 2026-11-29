@@ -191,8 +191,17 @@ def main() -> None:
     eligible_counts: Counter[str] = Counter()
     rejected: Counter[str] = Counter()
     seen_instructions: set[str] = set()
+    rows_scanned = 0
 
     for row in dataset:
+        rows_scanned += 1
+        if rows_scanned % 25000 == 0:
+            print(json.dumps({
+                "rows_scanned": rows_scanned,
+                "eligible_by_source": dict(eligible_counts),
+                "selected_by_source": {name: len(bucket) for name, bucket in reservoirs.items()},
+                "rejected_so_far": dict(rejected),
+            }, ensure_ascii=False), flush=True)
         source = canonical_source(row.get("source"))
         if source is None:
             rejected["non_chat_source"] += 1
@@ -279,6 +288,7 @@ def main() -> None:
         "dataset_revision": revision,
         "license": EXPECTED_LICENSE,
         "attribution": "d0rj, ru-instruct, https://huggingface.co/datasets/d0rj/ru-instruct, Apache-2.0",
+        "rows_scanned": rows_scanned,
         "rows_selected": len(selected),
         "eligible_by_source": dict(eligible_counts),
         "selected_by_source": selected_by_source,
