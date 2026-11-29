@@ -71,7 +71,11 @@ class MainActivity : Activity() {
         try {
             installBundledModel()
         } catch (error: Exception) {
-            modelLoadError = error.message ?: error.javaClass.simpleName
+            modelLoadError = generateSequence(error as Throwable?) { it.cause }
+                .take(5)
+                .joinToString("\\n") {
+                    "${it.javaClass.simpleName}: ${it.message ?: "без текста ошибки"}"
+                }
             android.util.Log.e("NYXVAULT", "Bundled model installation failed", error)
         }
         reloadTransformer(notify = false)
@@ -547,27 +551,62 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun modelDiagnosticText(): String {
+        val directory = File(filesDir, "nyxvault_model")
+        val model = File(directory, "nyxvault.onnx")
+        val tokenizer = File(directory, "tokenizer_mobile.json")
+        val appVersion = packageManager.getPackageInfo(packageName, 0).versionCode
+        val installedVersion = getSharedPreferences("nyxvault", MODE_PRIVATE)
+            .getInt("bundled_model_version_code", 0)
+        return buildString {
+            append("Состояние Transformer: ")
+                .append(if (brain.hasTransformer) "подключён" else "не подключён")
+                .append("\nВерсия приложения: ").append(appVersion)
+                .append("\nВерсия встроенной модели: ").append(installedVersion)
+                .append("\nONNX-файл: ")
+                .append(if (model.isFile) "есть, ${model.length()} байт" else "ОТСУТСТВУЕТ")
+                .append("\nТокенизатор: ")
+                .append(if (tokenizer.isFile) "${tokenizer.length()} байт" else "ОТСУТСТВУЕТ")
+                .append("\nПроверка токенизатора: ")
+                .append(if (isValidBundledTokenizer(tokenizer)) "пройдена" else "НЕ ПРОЙДЕНА")
+            if (!modelLoadError.isNullOrBlank()) {
+                append("\n\nПРИЧИНА ОШИБКИ:\n").append(modelLoadError)
+            }
+        }
+    }
+
     private fun showModelMenu() {
         AlertDialog.Builder(this)
             .setTitle("Единый мозг NYXVAULT")
             .setItems(arrayOf(
                 "Импортировать обученную модель (.onnx)",
                 "Импортировать tokenizer_mobile.json",
-                "Состояние модели"
+                "Состояние модели и причина ошибки",
+                "Повторить загрузку модели"
             )) { _, which ->
                 when (which) {
                     0 -> openModelPicker(modelFileRequestCode, "application/octet-stream")
                     1 -> openModelPicker(tokenizerFileRequestCode, "application/json")
-                    else -> {
-                        val ready = brain.hasTransformer
+                    2 -> AlertDialog.Builder(this)
+                        .setTitle("Диагностика Transformer")
+                        .setMessage(modelDiagnosticText())
+                        .setPositiveButton("Закрыть", null)
+                        .setNeutralButton("Повторить") { _, _ ->
+                            reloadTransformer(notify = true)
+                            AlertDialog.Builder(this)
+                                .setTitle("Результат загрузки")
+                                .setMessage(modelDiagnosticText())
+                                .setPositiveButton("Закрыть", null)
+                                .show()
+                        }
+                        .show()
+                    3 -> {
+                        reloadTransformer(notify = true)
                         AlertDialog.Builder(this)
-                            .setTitle("Transformer")
-                            .setMessage(if (ready) {
-                                "Обученная модель подключена. Локальный поиск знаний, решатели и Transformer работают через одно ядро."
-                            } else {
-                                "Transformer пока не подключён. Основное ядро уже работает: локальные знания, логика, математика и память. Импортируй ONNX-модель и tokenizer после обучения."
-                            })
-                            .setPositiveButton("Закрыть", null).show()
+                            .setTitle("Результат загрузки")
+                            .setMessage(modelDiagnosticText())
+                            .setPositiveButton("Закрыть", null)
+                            .show()
                     }
                 }
             }.show()
@@ -665,9 +704,13 @@ class MainActivity : Activity() {
             modelButtonOrNull("MODEL: ON")
             if (notify) toast("Transformer подключён к единому ядру NYXVAULT.")
         } catch (error: Exception) {
-            modelLoadError = error.message ?: error.javaClass.simpleName
+            modelLoadError = generateSequence(error as Throwable?) { it.cause }
+                .take(5)
+                .joinToString("\\n") {
+                    "${it.javaClass.simpleName}: ${it.message ?: "без текста ошибки"}"
+                }
             modelButtonOrNull("MODEL: ERROR")
-            if (notify) toast("Не удалось загрузить модель: $modelLoadError")
+            if (notify) toast("Не удалось загрузить модель. Открой MODEL → Состояние модели.")
             android.util.Log.e("NYXVAULT", "Transformer loading failed", error)
         }
     }
