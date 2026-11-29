@@ -12,6 +12,7 @@ on:
       - ".github/workflows/chat-diagnostics.yml"
       - "training/chat_eval.py"
       - "training/chat_eval_cases.jsonl"
+      - "training/chat_only_eval_cases.jsonl"
       - "training/tokenizer_parity.py"
       - "training/tests/test_chat_eval.py"
       - "app/build.gradle"
@@ -108,14 +109,14 @@ jobs:
       - name: Verify Kotlin tokenizer matches the trained tokenizer
         run: gradle --no-daemon :app:testDebugUnitTest
 
-      - name: Talk to the current NYXVAULT model and score its replies
+      - name: Talk to NYXVAULT using Russian conversation-only prompts
         env:
           OMP_NUM_THREADS: "2"
         run: |
           python training/chat_eval.py \
             --model artifacts/nyxvault_current/model.onnx \
             --tokenizer artifacts/nyxvault_current/tokenizer.json \
-            --cases training/chat_eval_cases.jsonl \
+            --cases training/chat_only_eval_cases.jsonl \
             --output artifacts/chat_eval_report.json \
             --seed 20261128 \
             --max-new-tokens 120
