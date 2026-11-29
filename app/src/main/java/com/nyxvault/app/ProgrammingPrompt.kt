@@ -78,7 +78,7 @@ object ProgrammingPrompt {
                     "для чего", "зачем", "как работает", "как сделать", "как начать",
                     "как выбрать", "как устроен", "в чем разница", "в чём разница"
                 ).any { text.contains(it) }
-                taskType = if (topic != "input-output" || asksForExplanation) "explain" else "dialogue"
+                taskType = if (topic != "general-conversation" || asksForExplanation) "explain" else "dialogue"
             } else when (language) {
                 "gdscript" -> {
                     level = 7
