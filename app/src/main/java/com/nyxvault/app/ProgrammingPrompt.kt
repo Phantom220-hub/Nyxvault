@@ -71,7 +71,7 @@ object ProgrammingPrompt {
                     text.contains("спис") || text.contains("list") -> "lists-and-indexing"
                     text.contains("словар") || text.contains("dict") -> "dicts-and-sets"
                     text.contains("ошиб") -> "reading-error-messages"
-                    else -> "input-output"
+                    else -> "general-conversation"
                 }
                 val asksForExplanation = listOf(
                     "объясни", "объясните", "поясни", "расскажи", "расскажите", "что такое", "почему", "чем ", "что означает",
