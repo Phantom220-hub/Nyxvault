@@ -1,6 +1,6 @@
 import unittest
 
-from training.chat_eval import score_answer
+from training.chat_eval import score_answer, validate_model_tokenizer_contract
 
 
 class ChatEvaluationTests(unittest.TestCase):
@@ -58,6 +58,80 @@ class ChatEvaluationTests(unittest.TestCase):
             },
         )
         self.assertFalse(result["checks"]["expected_code_format"])
+
+    def test_onnx_contract_accepts_matching_vocab_and_android_input_signature(self):
+        class FakeTokenizer:
+            def get_vocab_size(self):
+                return 8000
+
+            def token_to_id(self, token):
+                return {"[UNK]": 1, "[EOS]": 3}.get(token)
+
+        class Node:
+            def __init__(self, name, tensor_type, shape):
+                self.name = name
+                self.type = tensor_type
+                self.shape = shape
+
+        class FakeSession:
+            def get_inputs(self):
+                return [Node("input_ids", "tensor(int64)", [1, "sequence"])]
+
+            def get_outputs(self):
+                return [Node("logits", "tensor(float)", [1, "sequence", 8000])]
+
+        result = validate_model_tokenizer_contract(FakeSession(), FakeTokenizer())
+        self.assertEqual(result["tokenizer_vocab_size"], 8000)
+        self.assertEqual(result["logits_vocab_size"], 8000)
+        self.assertEqual(result["input_type"], "tensor(int64)")
+
+    def test_onnx_contract_rejects_model_tokenizer_vocab_mismatch(self):
+        class FakeTokenizer:
+            def get_vocab_size(self):
+                return 8000
+
+            def token_to_id(self, token):
+                return 1 if token == "[UNK]" else 3 if token == "[EOS]" else None
+
+        class Node:
+            def __init__(self, name, tensor_type, shape):
+                self.name = name
+                self.type = tensor_type
+                self.shape = shape
+
+        class FakeSession:
+            def get_inputs(self):
+                return [Node("input_ids", "tensor(int64)", [1, "sequence"])]
+
+            def get_outputs(self):
+                return [Node("logits", "tensor(float)", [1, "sequence", 7999])]
+
+        with self.assertRaisesRegex(ValueError, "vocabulary mismatch"):
+            validate_model_tokenizer_contract(FakeSession(), FakeTokenizer())
+
+    def test_onnx_contract_rejects_wrong_input_type(self):
+        class FakeTokenizer:
+            def get_vocab_size(self):
+                return 8000
+
+            def token_to_id(self, token):
+                return 1 if token == "[UNK]" else 3 if token == "[EOS]" else None
+
+        class Node:
+            def __init__(self, name, tensor_type, shape):
+                self.name = name
+                self.type = tensor_type
+                self.shape = shape
+
+        class FakeSession:
+            def get_inputs(self):
+                return [Node("input_ids", "tensor(int32)", [1, "sequence"])]
+
+            def get_outputs(self):
+                return [Node("logits", "tensor(float)", [1, "sequence", 8000])]
+
+        with self.assertRaisesRegex(ValueError, "must be int64"):
+            validate_model_tokenizer_contract(FakeSession(), FakeTokenizer())
 
 
 if __name__ == "__main__":
