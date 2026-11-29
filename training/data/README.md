@@ -19,3 +19,6 @@ python training/validate_data.py training/data/code_projects_seed.jsonl --exec-t
 ```
 
 Only run executable checks on trusted dataset code. GDScript examples are schema-validated here; execute them in Godot separately before treating them as runtime-verified.
+
+- `russian_word_sense_sft.jsonl`: original examples for interpreting ambiguous words from context, inflected forms, colloquial shorthand, typos, idioms, and differences between near-synonyms.
+- `GlayAI/Tiny-Russian-Dialogs`: the continuous-training workflow resolves a Hugging Face revision, filters it, and imports exactly 39,000 Russian question-answer pairs under its CC0-1.0 declaration. It records the resolved revision and filter statistics in the canonical model manifest. The source is synthetic, contains repeated answer templates, and is single-turn; it supplements rather than replaces the original multi-turn material. Only a rotating 6,000-row training slice is sampled per SFT stage, while the full curated set remains in the canonical corpus.
