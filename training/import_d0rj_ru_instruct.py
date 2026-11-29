@@ -31,6 +31,7 @@ SPACE = re.compile(r"\s+")
 CYRILLIC = re.compile(r"[а-яё]", re.IGNORECASE)
 EMAIL = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE)
 PHONE = re.compile(r"(?<!\w)(?:\+?\d[\d\s().-]{8,}\d)(?!\w)")
+CODE_REQUEST = re.compile(r"(напиши|создай|сделай|реализуй|покажи)\\s+(?:мне\\s+)?(код|программ|скрипт|функци|класс|калькулятор|сайт|игр|бот)|исправь.{0,30}код", re.IGNORECASE)
 UNSAFE_OR_IRRELEVANT = re.compile(
     r"(самоубийств|суицид|порно|порнограф|эротическ|изнасил|наркотик|"
     r"как изготовить бомб|сделать взрывчат|украсть пароль|фишинг|"
@@ -114,7 +115,9 @@ def detect_topic_and_type(question: str) -> tuple[str, str]:
         "объясни", "объясните", "поясни", "что такое", "что значит",
         "что означает", "почему", "чем ", "для чего", "зачем",
         "как работает", "как устроен", "в чем разница", "в чём разница",
-        "расскажи о", "расскажите о", "расскажи про", "расскажите про"
+        "расскажи о", "расскажите о", "расскажи про", "расскажите про",
+        "как работает", "как сделать", "как начать", "как выбрать", "как устроен",
+        "в чем разница", "в чём разница"
     ))
     task_type = "explain" if topic != "general-conversation" or asks_explanation else "dialogue"
     return topic, task_type
@@ -203,6 +206,9 @@ def main() -> None:
             rejected["length_filter"] += 1
             continue
         combined = instruction + "\n" + answer
+        if CODE_REQUEST.search(messages[-2]["content"]):
+            rejected["coding_phase_deferred"] += 1
+            continue
         if russian_ratio(combined) < 0.45:
             rejected["not_russian_enough"] += 1
             continue
