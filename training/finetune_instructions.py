@@ -60,7 +60,10 @@ def make_samples(path: Path, tokenizer, block_size: int, seed: int):
                 # Keep dialogue separate while combining sparse technical task types.
                 # Several code task types have only one example and cannot form their
                 # own train/validation split.
-                category = "dialogue" if rec["type"] == "dialogue" else "non_dialogue"
+                if rec["type"] == "dialogue" and "tiny_russian_dialogs_39k" in rec.get("tags", []):
+                    category = "synthetic_dialogue"
+                else:
+                    category = "dialogue" if rec["type"] == "dialogue" else "non_dialogue"
                 bucket = int(hashlib.sha256(rec["id"].encode()).hexdigest()[:8], 16) % 10
                 buckets[category]["valid" if bucket == 0 else "train"].append(sample)
             except Exception as exc:
@@ -82,13 +85,24 @@ def make_samples(path: Path, tokenizer, block_size: int, seed: int):
     train, valid = [], []
     counts = {}
     for key, value in sorted(buckets.items()):
-        repeat = 6 if key == "dialogue" else 1
-        train.extend(value["train"] * repeat)
+        raw_train = value["train"]
+        if key == "synthetic_dialogue":
+            # Keep all 39k rows in the canonical corpus, but train on a rotating
+            # 6k slice per stage. The stage seed changes as the checkpoint advances.
+            cap = 6000
+            chooser = random.Random(seed + 39000)
+            selected_train = chooser.sample(raw_train, cap) if len(raw_train) > cap else list(raw_train)
+            repeat = 1
+        else:
+            selected_train = raw_train
+            repeat = 6 if key == "dialogue" else 1
+        train.extend(selected_train * repeat)
         valid.extend(value["valid"])
         counts[key] = {
-            "train": len(value["train"]),
+            "train": len(raw_train),
+            "selected_train": len(selected_train),
             "sampling_repeat": repeat,
-            "effective_train": len(value["train"]) * repeat,
+            "effective_train": len(selected_train) * repeat,
             "validation": len(value["valid"]),
         }
     if not train or not valid:
