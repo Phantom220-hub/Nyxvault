@@ -7,6 +7,7 @@ import hashlib
 import json
 import random
 import re
+import sys
 import unicodedata
 from collections import Counter
 from pathlib import Path
@@ -15,6 +16,11 @@ from typing import Any
 from datasets import load_dataset
 from huggingface_hub import HfApi
 from tokenizers import Tokenizer
+
+# Direct script execution puts training/ rather than the repository root on sys.path.
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from training.data_schema import normalize_record, validate_record
 
@@ -31,7 +37,7 @@ SPACE = re.compile(r"\s+")
 CYRILLIC = re.compile(r"[а-яё]", re.IGNORECASE)
 EMAIL = re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.IGNORECASE)
 PHONE = re.compile(r"(?<!\w)(?:\+?\d[\d\s().-]{8,}\d)(?!\w)")
-CODE_REQUEST = re.compile(r"(напиши|создай|сделай|реализуй|покажи)\\s+(?:мне\\s+)?(код|программ|скрипт|функци|класс|калькулятор|сайт|игр|бот)|исправь.{0,30}код", re.IGNORECASE)
+CODE_REQUEST = re.compile(r"(напиши|создай|сделай|реализуй|покажи)\s+(?:мне\s+)?(код|программ|скрипт|функци|класс|калькулятор|сайт|игр|бот)|исправь.{0,30}код", re.IGNORECASE)
 UNSAFE_OR_IRRELEVANT = re.compile(
     r"(самоубийств|суицид|порно|порнограф|эротическ|изнасил|наркотик|"
     r"как изготовить бомб|сделать взрывчат|украсть пароль|фишинг|"
@@ -95,7 +101,7 @@ def make_instruction(messages: list[dict[str, str]]) -> str:
     return "Предыдущий контекст:\n" + "\n".join(lines) + "\n\nПользователь: " + user_message
 
 
-def detect_topic_and_type(question: str) -> tuple[str, str]:
+def detect_topic_and_type(question: str) -> tuple[int, str, str]:
     text = question.casefold()
     topic = "general-conversation"
     if any(term in text for term in ("переменн", "тип int", "тип str", " int ", " str ")):
@@ -111,16 +117,16 @@ def detect_topic_and_type(question: str) -> tuple[str, str]:
     elif "ошиб" in text:
         topic = "reading-error-messages"
 
+    level = 2 if topic == "dicts-and-sets" else 1
     asks_explanation = any(term in text for term in (
         "объясни", "объясните", "поясни", "что такое", "что значит",
         "что означает", "почему", "чем ", "для чего", "зачем",
-        "как работает", "как устроен", "в чем разница", "в чём разница",
         "расскажи о", "расскажите о", "расскажи про", "расскажите про",
         "как работает", "как сделать", "как начать", "как выбрать", "как устроен",
         "в чем разница", "в чём разница"
     ))
     task_type = "explain" if topic != "general-conversation" or asks_explanation else "dialogue"
-    return topic, task_type
+    return level, topic, task_type
 
 
 def to_record(instruction: str, answer: str, source: str, revision: str) -> dict:
@@ -128,10 +134,10 @@ def to_record(instruction: str, answer: str, source: str, revision: str) -> dict
         (instruction.casefold() + "\0" + answer + "\0" + source).encode("utf-8")
     ).hexdigest()[:20]
     last_question = instruction.rsplit("Пользователь: ", 1)[-1]
-    topic, task_type = detect_topic_and_type(last_question)
+    level, topic, task_type = detect_topic_and_type(last_question)
     return {
         "id": "d0rjru_" + identity,
-        "level": 1,
+        "level": level,
         "language": "ru",
         "topic": topic,
         "type": task_type,
