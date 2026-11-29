@@ -19,6 +19,16 @@ def main():
     args = parser.parse_args()
 
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+    tokenizer = Tokenizer.from_file(args.tokenizer)
+    tokenizer_vocab_size = tokenizer.get_vocab_size()
+    if int(checkpoint["vocab_size"]) != tokenizer_vocab_size:
+        raise SystemExit(
+            f"Checkpoint/tokenizer vocabulary mismatch: "
+            f"{checkpoint['vocab_size']} != {tokenizer_vocab_size}"
+        )
+    for required_token in ("[PAD]", "[UNK]", "[BOS]", "[EOS]"):
+        if tokenizer.token_to_id(required_token) is None:
+            raise SystemExit(f"Canonical tokenizer is missing required token {required_token}")
     model = NYXVAULTGPT(checkpoint["vocab_size"], checkpoint["config"])
     model.load_state_dict(checkpoint["model"])
     model.eval()
@@ -47,7 +57,6 @@ def main():
         dynamo=False,
     )
 
-    tokenizer = Tokenizer.from_file(args.tokenizer)
     tokenizer_data = json.loads(tokenizer.to_str())
     bpe = tokenizer_data.get("model", {})
     if bpe.get("type") != "BPE" or not bpe.get("vocab") or not bpe.get("merges"):
