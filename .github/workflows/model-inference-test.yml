@@ -74,7 +74,7 @@ jobs:
           python -m pip install numpy tokenizers onnx onnxruntime onnxscript datasets huggingface_hub
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-      - name: Import exactly 39,000 CC0 Russian dialogue pairs
+      - name: Import exactly 39,000 attributed CC BY 4.0 Russian dialogue pairs
         run: |
           python training/import_tiny_russian_dialogs.py \
             --output /tmp/nyx-next/tiny_russian_dialogs_39k.jsonl \
@@ -157,7 +157,7 @@ jobs:
               "total_records":len(rows),
               "unique_tasks":len(seen_tasks),
               "rejected":dict(rejected),
-              "training_sources":["previous canonical bundle","training/data/*.jsonl on main","GlayAI/Tiny-Russian-Dialogs CC0 curated sample"],
+              "training_sources":["previous canonical bundle","training/data/*.jsonl on main","GlayAI/Tiny-Russian-Dialogs CC BY 4.0 attributed curated sample"],
               "external_datasets":[json.loads(Path("/tmp/nyx-next/tiny_russian_dialogs_39k.meta.json").read_text(encoding="utf-8"))],
               "tokenizer_vocab_size":tok.get_vocab_size()
           }
