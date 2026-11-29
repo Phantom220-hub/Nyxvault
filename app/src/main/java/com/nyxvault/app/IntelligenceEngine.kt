@@ -79,20 +79,5 @@ object IntelligenceEngine {
         return best
     }
 
-    fun formatKnowledgeAnswer(question: String, answer: String, score: Double): String {
-        val q = normalize(question)
-        val asksExplain = listOf("объясни", "поясни", "расскажи подробнее", "чаро", "фахмон").any { q.contains(it) }
-        val asksExample = listOf("пример", "например", "мисол").any { q.contains(it) }
-        return when {
-            asksExplain -> "РАЗБОР\n$answer\n\nЕсли хочешь глубже понять тему, попроси пример или пошаговое объяснение."
-            asksExample -> "ОСНОВА\n$answer\n\nПопроси NYXVAULT показать пример на конкретных числах или ситуации."
-            else -> answer
-        }
-    }
 
-    fun uncertainty(score: Double): String = when {
-        score < 0.12 -> "Надёжного совпадения в моей локальной базе нет."
-        score < 0.24 -> "Похоже на подходящий материал, но совпадение неуверенное."
-        else -> ""
-    }
 }
