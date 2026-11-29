@@ -59,11 +59,13 @@ object AcademyEngine {
         val explicit = listOf("урок", "lesson").any { q.contains(it) }
         val quiz = listOf("тест", "практика", "quiz").any { q.contains(it) }
         if (!teacherMode && !explicit && !quiz) return null
+        // Match the requested topic before the broad language name, so
+        // "урок Python: циклы" selects loops rather than the generic variables lesson.
         val index = when {
-            listOf("python", "питон", "переменн").any { q.contains(it) } -> 0
             listOf("услов", "if").any { q.contains(it) } -> 1
             listOf("цикл", "for", "while").any { q.contains(it) } -> 2
             listOf("функц", "def", "return").any { q.contains(it) } -> 3
+            listOf("переменн", "тип int", "типы данных").any { q.contains(it) } -> 0
             listOf("c++", "с++", "cpp").any { q.contains(it) } -> 4
             listOf("алгеб", "уравнен").any { q.contains(it) } -> 5
             listOf("дроб").any { q.contains(it) } -> 6
@@ -72,6 +74,7 @@ object AcademyEngine {
             listOf("биолог", "клет").any { q.contains(it) } -> 9
             listOf("godot", "гдот").any { q.contains(it) } -> 10
             listOf("нейросет", "нейрон", "вес").any { q.contains(it) } -> 11
+            listOf("python", "питон").any { q.contains(it) } -> 0
             else -> -1
         }
         if (index < 0) return "NYXVAULT ACADEMY • ПЛАН ОБУЧЕНИЯ\n\nДоступные уроки:\n" +
