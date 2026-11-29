@@ -28,7 +28,7 @@ class OnnxTransformer(
         session = environment.createSession(modelFile.absolutePath, OrtSession.SessionOptions())
     }
 
-    fun generate(prompt: String, maxNewTokens: Int = 384, temperature: Float = 0.8f): String {
+    fun generate(prompt: String, maxNewTokens: Int = 384, temperature: Float = 0.7f, repetitionPenalty: Float = 1.12f): String {
         val ids = tokenizer.encode(prompt).takeLast(blockSize).toMutableList()
         if (ids.isEmpty()) return ""
         val generated = ArrayList<Int>()
@@ -45,7 +45,7 @@ class OnnxTransformer(
                 session.run(mapOf("input_ids" to input)).use { result ->
                     val batch = result[0].value as Array<Array<FloatArray>>
                     val logits = batch[0].last()
-                    sample(logits, temperature, random)
+                    sample(logits, temperature, repetitionPenalty, generated, random)
                 }
             } finally {
                 input.close()
@@ -58,12 +58,27 @@ class OnnxTransformer(
         return tokenizer.decode(generated)
     }
 
-    private fun sample(logits: FloatArray, temperature: Float, random: Random): Int {
-        val topK = 12.coerceAtMost(logits.size)
-        val candidates = logits.indices.sortedByDescending { logits[it] }.take(topK)
+    private fun sample(
+        logits: FloatArray,
+        temperature: Float,
+        repetitionPenalty: Float,
+        generated: List<Int>,
+        random: Random
+    ): Int {
+        val adjusted = logits.copyOf()
+        val penalty = repetitionPenalty.coerceIn(1.0f, 1.5f)
+        // Penalize recently generated token IDs, not the prompt itself.
+        generated.takeLast(64).toSet().forEach { tokenId ->
+            if (tokenId in adjusted.indices) {
+                val value = adjusted[tokenId]
+                adjusted[tokenId] = if (value >= 0f) value / penalty else value * penalty
+            }
+        }
+        val topK = 20.coerceAtMost(adjusted.size)
+        val candidates = adjusted.indices.sortedByDescending { adjusted[it] }.take(topK)
         val scale = temperature.coerceIn(0.15f, 1.5f)
-        val maxLogit = candidates.maxOf { logits[it] / scale }
-        val weights = candidates.map { kotlin.math.exp((logits[it] / scale - maxLogit).toDouble()) }
+        val maxLogit = candidates.maxOf { adjusted[it] / scale }
+        val weights = candidates.map { kotlin.math.exp((adjusted[it] / scale - maxLogit).toDouble()) }
         val total = weights.sum()
         var choice = random.nextDouble() * total
         for (i in candidates.indices) {
