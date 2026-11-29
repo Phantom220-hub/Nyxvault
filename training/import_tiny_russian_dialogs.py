@@ -25,7 +25,7 @@ from training.data_schema import normalize_record, validate_record
 
 
 DATASET_ID = "GlayAI/Tiny-Russian-Dialogs"
-EXPECTED_LICENSE = "cc0-1.0"
+EXPECTED_LICENSE = "cc-by-4.0"
 CYRILLIC = re.compile(r"[а-яё]", re.IGNORECASE)
 SPACE = re.compile(r"\s+")
 
@@ -55,7 +55,7 @@ def to_record(question: str, answer: str, source_revision: str) -> dict:
         "type": "dialogue",
         "instruction": question,
         "output": answer,
-        "license": "cc0",
+        "license": "cc-by-4.0",
         "tags": [
             "dialogue",
             "russian",
@@ -63,7 +63,7 @@ def to_record(question: str, answer: str, source_revision: str) -> dict:
             "tiny_russian_dialogs_39k",
             "lexical_variation",
         ],
-        "source": f"{DATASET_ID}@{source_revision}",
+        "source": f"GlayAI, Tiny-Russian-Dialogs, {DATASET_ID}@{source_revision}, CC BY 4.0",
     }
 
 
@@ -150,6 +150,9 @@ def main() -> None:
         "dataset_url": f"https://huggingface.co/datasets/{DATASET_ID}",
         "dataset_revision": revision,
         "license": EXPECTED_LICENSE,
+        "creator": "GlayAI",
+        "attribution": "GlayAI, Tiny-Russian-Dialogs, https://huggingface.co/datasets/GlayAI/Tiny-Russian-Dialogs, licensed under CC BY 4.0.",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
         "source_rows": len(dataset),
         "eligible_unique_rows": len(eligible),
         "selected_rows": len(selected),
