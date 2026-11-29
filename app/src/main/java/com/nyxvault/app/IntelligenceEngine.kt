@@ -96,24 +96,3 @@ object IntelligenceEngine {
         else -> ""
     }
 }
-
-object LinearEquationSolver {
-    private val pattern = Regex("""^\s*(-?\d*)\s*\*?\s*x\s*([+-]\s*\d+(?:[.,]\d+)?)?\s*=\s*(-?\d+(?:[.,]\d+)?)\s*$""", RegexOption.IGNORE_CASE)
-
-    fun solve(input: String): String? {
-        val cleaned = input.lowercase(Locale.ROOT)
-            .replace("реши уравнение", "").replace("реши", "")
-            .replace("solve", "").replace("уравнение", "").trim()
-            .replace("х", "x")
-        val match = pattern.matchEntire(cleaned) ?: return null
-        val aText = match.groupValues[1]
-        val a = when (aText) { "", "+" -> 1.0; "-" -> -1.0; else -> aText.toDoubleOrNull() ?: return null }
-        val b = match.groupValues[2].replace(" ", "").replace(",", ".").toDoubleOrNull() ?: 0.0
-        val c = match.groupValues[3].replace(",", ".").toDoubleOrNull() ?: return null
-        if (a == 0.0) return "Это не линейное уравнение с единственным неизвестным: коэффициент при x равен нулю."
-        val x = (c - b) / a
-        if (!x.isFinite()) return "Не удалось получить конечное значение x."
-        val fmt = { v: Double -> String.format(Locale.US, "%.6f", v).trimEnd('0').trimEnd('.') }
-        return "РЕШЕНИЕ УРАВНЕНИЯ\nИсходное: $cleaned\n1. Переносим свободное число: ${fmt(a)}x = ${fmt(c - b)}\n2. Делим обе части на ${fmt(a)}.\nОтвет: x = ${fmt(x)}\nПроверка: ${fmt(a)} × ${fmt(x)} + ${fmt(b)} = ${fmt(a * x + b)}"
-    }
-}
