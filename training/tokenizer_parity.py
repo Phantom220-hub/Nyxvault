@@ -36,7 +36,37 @@ SAMPLES = [
 ];
 
 
-def build_fixture(tokenizer_path: str | Path) -> dict:
+def validate_mobile_export(tokenizer: Tokenizer, mobile_path: str | Path) -> dict:
+    """Ensure Android's vocab and merge ranks exactly match canonical tokenizer.json."""
+    canonical = json.loads(tokenizer.to_str())
+    model = canonical.get("model", {})
+    if model.get("type") != "BPE":
+        raise ValueError("Expected a BPE tokenizer")
+    mobile = json.loads(Path(mobile_path).read_text(encoding="utf-8"))
+    expected_merges = [
+        " ".join(pair) if isinstance(pair, list) else str(pair)
+        for pair in model.get("merges", [])
+    ]
+    checks = {
+        "vocab_matches": mobile.get("vocab") == model.get("vocab"),
+        "merges_match": mobile.get("merges") == expected_merges,
+        "unk_token_matches": mobile.get("unk_token") == model.get("unk_token", "[UNK]"),
+        "eos_token_matches": mobile.get("eos_token") == "[EOS]",
+        "normalizer_matches": mobile.get("normalizer") == "NFKC",
+        "pre_tokenizer_matches": mobile.get("pre_tokenizer") == "ByteLevel",
+    }
+    failed = [name for name, passed in checks.items() if not passed]
+    if failed:
+        raise ValueError("Android tokenizer export mismatch: " + ", ".join(failed))
+    return {
+        "mobile_contract_checks": checks,
+        "mobile_vocab_size": len(mobile["vocab"]),
+        "unk_id": tokenizer.token_to_id("[UNK]"),
+        "eos_id": tokenizer.token_to_id("[EOS]"),
+    }
+
+
+def build_fixture(tokenizer_path: str | Path, mobile_path: str | Path | None = None) -> dict:
     tokenizer = Tokenizer.from_file(str(tokenizer_path))
     model = tokenizer.to_str()
     parsed = json.loads(model)
