@@ -2,6 +2,10 @@ name: NYXVAULT tokenizer and live-chat diagnostics
 
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: ["NYXVAULT single-model continuous training"]
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths:
@@ -13,6 +17,8 @@ on:
       - "app/build.gradle"
       - "app/src/main/java/com/nyxvault/app/ByteLevelBpeTokenizer.kt"
       - "app/src/main/java/com/nyxvault/app/ProgrammingPrompt.kt"
+      - "app/src/main/java/com/nyxvault/app/MainActivity.kt"
+      - "app/src/main/java/com/nyxvault/app/NyxvaultBrain.kt"
       - "app/src/test/java/com/nyxvault/app/ByteLevelBpeTokenizerParityTest.kt"
       - "app/src/test/java/com/nyxvault/app/ProgrammingPromptTest.kt"
 
@@ -25,6 +31,7 @@ concurrency:
 
 jobs:
   diagnose:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
