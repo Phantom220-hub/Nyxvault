@@ -112,9 +112,21 @@ jobs:
                       rejected[label+"_invalid"]+=1
                       if rejected[label+"_invalid"]<=3:
                           print(f"Skipped {label} line {line_no}: {exc}")
-          add_file(prior,"previous_canonical_corpus",True)
-          for path in sorted(Path("training/data").glob("*.jsonl")):
+          data_root=Path("training/data")
+          data_files=sorted(data_root.glob("*.jsonl"))
+          priority=[
+              "russian_multi_turn_sft.jsonl",
+              "chat_and_python_basics.jsonl",
+              "russian_dialogue_sft.jsonl",
+              "chat_russian_balanced_v1.jsonl",
+          ]
+          ordered=[data_root/name for name in priority if (data_root/name).is_file()]
+          ordered.extend(path for path in data_files if path not in ordered)
+          # Corrected examples win de-duplication against stale copies from the
+          # previous archive, so fixed metadata reaches the next training run.
+          for path in ordered:
               add_file(path,path.name)
+          add_file(prior,"previous_canonical_corpus",True)
           if len(rows)<500:
               raise SystemExit(f"Unified corpus unexpectedly small: {len(rows)}")
           out=Path("/tmp/nyx-next/training_corpus.jsonl")
@@ -151,8 +163,8 @@ jobs:
           if len(train)<300 or len(valid)<50:
               raise SystemExit(f"Insufficient examples: train={len(train)} validation={len(valid)}")
           start=int(checkpoint.get("step",-1))+1
-          print(json.dumps({"resume_from_step":start,"new_steps":100,"train":len(train),"validation":len(valid),"groups":groups},ensure_ascii=False,indent=2))
-          Path("/tmp/nyx-next/step_plan.json").write_text(json.dumps({"start_step":start,"target_step":start+100},indent=2))
+          print(json.dumps({"resume_from_step":start,"new_steps":800,"train":len(train),"validation":len(valid),"groups":groups},ensure_ascii=False,indent=2))
+          Path("/tmp/nyx-next/step_plan.json").write_text(json.dumps({"start_step":start,"target_step":start+800},indent=2))
           PY
 
       - name: Continue training from the single canonical checkpoint
@@ -161,12 +173,12 @@ jobs:
           MKL_NUM_THREADS: "2"
         run: |
           START_STEP="$(python -c 'import json; print(json.load(open("/tmp/nyx-next/step_plan.json"))["start_step"])')"
-          TARGET_STEP="$((START_STEP + 100))"
+          TARGET_STEP="$((START_STEP + 800))"
           python training/finetune_instructions.py \
             --data /tmp/nyx-next/training_corpus.jsonl \
             --tokenizer /tmp/nyx-current/tokenizer.json \
             --resume /tmp/nyx-current/model.pt \
-            --steps "$TARGET_STEP" --max-steps 100 \
+            --steps "$TARGET_STEP" --max-steps 800 \
             --batch-size 2 --grad-accum-steps 2 \
             --block-size 512 --lr 1e-5 --warmup-steps 5 \
             --eval-every 20 --save-every 100 \
@@ -265,7 +277,7 @@ jobs:
               "base_pretraining_updates":600,
               "previous_manifest_checkpoint_step":previous.get("checkpoint_internal_step"),
               "checkpoint_internal_step":int(ckpt.get("step",-1))+1,
-              "new_joint_sft_updates":100,
+              "new_joint_sft_updates":800,
               "continuous_training":"resumed directly from the previous bundle's model.pt including optimizer state",
               "training_corpus":report,
               "checkpoint_sha256":hashlib.sha256((dst/"model.pt").read_bytes()).hexdigest(),
