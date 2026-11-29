@@ -31,7 +31,7 @@ object ProgrammingPrompt {
         ).any { text.contains(it) } || (asksToCreate && programArtifact)
         val ordinaryConversation = !projectRequest && !explicitCodingIntent
 
-        val language = when {
+        val detectedLanguage = when {
             text.contains("godot") || text.contains("gdscript") -> "gdscript"
             text.contains("kotlin") || text.contains("android") -> "kotlin"
             text.contains("typescript") -> "typescript"
@@ -42,6 +42,9 @@ object ProgrammingPrompt {
             text.contains("python") || text.contains("питон") -> "python"
             else -> "python"
         }
+        // Natural-language answers are generated in Russian; programming-language
+        // labels are reserved for code-generation requests.
+        val language = if (ordinaryConversation) "ru" else detectedLanguage
 
         val level: Int
         val topic: String
@@ -70,7 +73,12 @@ object ProgrammingPrompt {
                     text.contains("ошиб") -> "reading-error-messages"
                     else -> "input-output"
                 }
-                taskType = "explain"
+                val asksForExplanation = listOf(
+                    "объясни", "поясни", "что такое", "почему", "чем ", "что означает",
+                    "для чего", "зачем", "как работает", "как сделать", "как начать",
+                    "как выбрать", "как устроен", "в чем разница", "в чём разница"
+                ).any { text.contains(it) }
+                taskType = if (topic != "input-output" || asksForExplanation) "explain" else "dialogue"
             } else when (language) {
                 "gdscript" -> {
                     level = 7
