@@ -61,7 +61,7 @@ def make_samples(path: Path, tokenizer, block_size: int, seed: int, focus_dialog
                 # lexical understanding. Preserve programming records in the archive
                 # for a later dedicated coding phase.
                 tags = set(rec.get("tags", []))
-                is_chat = rec["type"] == "dialogue" or "lexical_understanding" in tags
+                is_chat = rec["type"] == "dialogue" or "lexical_understanding" in tags or "russian_chat_focus" in tags
                 if focus_dialogue and not is_chat:
                     continue
 
