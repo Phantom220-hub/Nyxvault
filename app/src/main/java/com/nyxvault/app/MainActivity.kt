@@ -60,6 +60,7 @@ class MainActivity : Activity() {
     private val tokenizerFileRequestCode = 7045
     private lateinit var brain: NyxvaultBrain
     private lateinit var modelButton: Button
+    private var modelLoadError: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +71,7 @@ class MainActivity : Activity() {
         try {
             installBundledModel()
         } catch (error: Exception) {
+            modelLoadError = error.message ?: error.javaClass.simpleName
             android.util.Log.e("NYXVAULT", "Bundled model installation failed", error)
         }
         reloadTransformer(notify = false)
@@ -122,7 +124,11 @@ class MainActivity : Activity() {
             updateStatus()
         } }
         topRow.addView(webButton, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6) })
-        modelButton = makeButton("MODEL: OFF").apply {
+        modelButton = makeButton(
+            if (brain.hasTransformer) "MODEL: ON"
+            else if (modelLoadError != null) "MODEL: ERROR"
+            else "MODEL: OFF"
+        ).apply {
             textSize = 9f
             setOnClickListener { showModelMenu() }
         }
@@ -575,18 +581,51 @@ class MainActivity : Activity() {
         startActivityForResult(intent, requestCode)
     }
 
-    private fun installBundledModel() {
-        val installedVersion = getSharedPreferences("nyxvault", MODE_PRIVATE)
-            .getInt("bundled_model_version_code", 0)
-        val appVersion = packageManager.getPackageInfo(packageName, 0).versionCode
-        if (installedVersion >= appVersion) return
+    private fun isValidBundledTokenizer(file: File): Boolean {
+        if (!file.isFile || file.length() < BundledModelInstallPolicy.MIN_TOKENIZER_BYTES) return false
+        return try {
+            val root = JSONObject(file.readText(Charsets.UTF_8))
+            root.getJSONObject("vocab").length() == 8000 &&
+                root.getJSONArray("merges").length() > 0 &&
+                root.optString("unk_token") == "[UNK]" &&
+                root.optString("eos_token") == "[EOS]"
+        } catch (_: Exception) {
+            false
+        }
+    }
 
+    private fun installBundledModel() {
+        val preferences = getSharedPreferences("nyxvault", MODE_PRIVATE)
+        val installedVersion = preferences.getInt("bundled_model_version_code", 0)
+        val appVersion = packageManager.getPackageInfo(packageName, 0).versionCode
         val directory = File(filesDir, "nyxvault_model").apply { mkdirs() }
+        val modelFile = File(directory, "nyxvault.onnx")
+        val tokenizerFile = File(directory, "tokenizer_mobile.json")
+        val tokenizerValid = isValidBundledTokenizer(tokenizerFile)
+
+        // Old releases stored only a version marker. Recover automatically when
+        // that marker survived but one of the actual private model files is gone.
+        val shouldInstall = BundledModelInstallPolicy.shouldInstall(
+            installedVersion = installedVersion,
+            appVersion = appVersion,
+            modelExists = modelFile.isFile,
+            modelBytes = modelFile.length(),
+            tokenizerValid = tokenizerValid
+        )
+        if (!shouldInstall) return
+
         listOf("nyxvault.onnx", "tokenizer_mobile.json").forEach { name ->
             val target = File(directory, name)
             val temporary = File(directory, "$name.tmp")
+            if (temporary.exists()) temporary.delete()
             assets.open("nyxvault_model/$name").use { source ->
                 temporary.outputStream().use { destination -> source.copyTo(destination) }
+            }
+            if (name == "nyxvault.onnx" &&
+                temporary.length() < BundledModelInstallPolicy.MIN_MODEL_BYTES
+            ) {
+                temporary.delete()
+                throw IllegalStateException("Встроенная ONNX-модель неполная или пустая.")
             }
             if (target.exists() && !target.delete()) {
                 temporary.delete()
@@ -597,9 +636,17 @@ class MainActivity : Activity() {
                 throw IllegalStateException("Не удалось обновить встроенный файл модели: $name")
             }
         }
-        getSharedPreferences("nyxvault", MODE_PRIVATE).edit()
-            .putInt("bundled_model_version_code", appVersion)
-            .apply()
+
+        if (!isValidBundledTokenizer(tokenizerFile)) {
+            throw IllegalStateException("Встроенный токенизатор повреждён или имеет неверный словарь.")
+        }
+        if (modelFile.length() < BundledModelInstallPolicy.MIN_MODEL_BYTES) {
+            throw IllegalStateException("Встроенная ONNX-модель не прошла проверку размера.")
+        }
+        if (!preferences.edit().putInt("bundled_model_version_code", appVersion).commit()) {
+            throw IllegalStateException("Не удалось сохранить версию установленной модели.")
+        }
+        modelLoadError = null
     }
 
     private fun reloadTransformer(notify: Boolean) {
@@ -607,17 +654,21 @@ class MainActivity : Activity() {
         val model = File(directory, "nyxvault.onnx")
         val tokenizer = File(directory, "tokenizer_mobile.json")
         if (!model.isFile || !tokenizer.isFile) {
-            modelButtonOrNull("MODEL: OFF")
-            if (notify) toast("Файл сохранён. Для подключения нужны и ONNX-модель, и tokenizer.")
+            modelLoadError = "Не найдены встроенные файлы ONNX-модели или токенизатора."
+            modelButtonOrNull("MODEL: MISSING")
+            if (notify) toast(modelLoadError!!)
             return
         }
         try {
             brain.loadTransformer(model, tokenizer)
+            modelLoadError = null
             modelButtonOrNull("MODEL: ON")
             if (notify) toast("Transformer подключён к единому ядру NYXVAULT.")
         } catch (error: Exception) {
+            modelLoadError = error.message ?: error.javaClass.simpleName
             modelButtonOrNull("MODEL: ERROR")
-            if (notify) toast("Не удалось загрузить модель: ${error.message ?: "ошибка"}")
+            if (notify) toast("Не удалось загрузить модель: $modelLoadError")
+            android.util.Log.e("NYXVAULT", "Transformer loading failed", error)
         }
     }
 
@@ -627,7 +678,12 @@ class MainActivity : Activity() {
     }
 
     private fun updateStatus() {
-        status.text = "● ${if (webEnabled) "WEB ON" else "OFFLINE"} • ${currentMode.uppercase(Locale.ROOT)} • ${examples.size} знаний • ${if (brain.hasTransformer) "GPT ON" else "BASE"} • ${if (busy) "анализ..." else "готов"}"
+        val modelState = when {
+            brain.hasTransformer -> "GPT ON"
+            modelLoadError != null -> "MODEL ERROR"
+            else -> "BASE"
+        }
+        status.text = "● ${if (webEnabled) "WEB ON" else "OFFLINE"} • ${currentMode.uppercase(Locale.ROOT)} • ${examples.size} знаний • $modelState • ${if (busy) "анализ..." else "готов"}"
     }
 
     private fun makeButton(label: String) = Button(this).apply {
