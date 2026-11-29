@@ -244,8 +244,8 @@ jobs:
           session=ort.InferenceSession("/tmp/nyx-next/model.onnx",providers=["CPUExecutionProvider"])
           eos=tok.token_to_id("[EOS]")
           cases=[
-              ("greeting","### Level: 1\n### Topic: input-output\n### Task type: dialogue\n### Language: ru\n### Task\nПривет!\n### Solution\n"),
-              ("tokenizer","### Level: 1\n### Topic: input-output\n### Task type: explain\n### Language: ru\n### Task\nОбъясни простыми словами, что делает токенизатор.\n### Solution\n"),
+              ("greeting","### Level: 1\n### Topic: general-conversation\n### Task type: dialogue\n### Language: ru\n### Task\nПривет!\n### Solution\n"),
+              ("tokenizer","### Level: 1\n### Topic: general-conversation\n### Task type: explain\n### Language: ru\n### Task\nОбъясни простыми словами, что делает токенизатор.\n### Solution\n"),
               ("calculator","### Level: 1\n### Topic: functions-basics\n### Task type: write_code\n### Language: python\n### Task\nНапиши простой калькулятор на Python.\n### Solution\n")
           ]
           results=[]
@@ -258,9 +258,17 @@ jobs:
                   k=min(12,len(logits))
                   candidates=np.argpartition(logits,-k)[-k:]
                   candidates=sorted(candidates.tolist(),key=lambda i:float(logits[i]),reverse=True)
-                  temperature=0.8
-                  maximum=max(float(logits[i])/temperature for i in candidates)
-                  weights=[math.exp(float(logits[i])/temperature-maximum) for i in candidates]
+                  temperature=0.7
+                  adjusted=logits.copy()
+                  penalty=1.12
+                  for token_id in set(generated[-64:]):
+                      value=float(adjusted[token_id])
+                      adjusted[token_id]=value/penalty if value>=0 else value*penalty
+                  k=min(20,len(adjusted))
+                  candidates=np.argpartition(adjusted,-k)[-k:]
+                  candidates=sorted(candidates.tolist(),key=lambda i:float(adjusted[i]),reverse=True)
+                  maximum=max(float(adjusted[i])/temperature for i in candidates)
+                  weights=[math.exp(float(adjusted[i])/temperature-maximum) for i in candidates]
                   pick=rng.random()*sum(weights)
                   next_id=candidates[-1]
                   for idx,weight in zip(candidates,weights):
@@ -330,7 +338,7 @@ jobs:
               "checkpoint_internal_step":int(ckpt.get("step",-1))+1,
               "new_joint_sft_updates":800,
               "dialogue_sampling_repeat":6,
-              "synthetic_dialogue_sampling_cap_per_stage":6000,
+              "synthetic_dialogue_sampling_cap_per_stage":1500,
               "continuous_training":"resumed directly from the previous bundle's model.pt including optimizer state",
               "training_corpus":report,
               "checkpoint_sha256":hashlib.sha256((dst/"model.pt").read_bytes()).hexdigest(),
