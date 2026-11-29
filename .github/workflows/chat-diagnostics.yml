@@ -18,12 +18,13 @@ on:
       - "app/build.gradle"
       - "app/src/main/java/com/nyxvault/app/ByteLevelBpeTokenizer.kt"
       - "app/src/main/java/com/nyxvault/app/ProgrammingPrompt.kt"
-      - "app/src/main/java/com/nyxvault/app/AcademyEngine.kt"
       - "app/src/main/java/com/nyxvault/app/MainActivity.kt"
       - "app/src/main/java/com/nyxvault/app/NyxvaultBrain.kt"
+      - "app/src/main/java/com/nyxvault/app/IntelligenceEngine.kt"
+      - "app/src/test/java/com/nyxvault/app/IntelligenceEngineTest.kt"
+      - "app/src/test/java/com/nyxvault/app/NyxvaultBrainTest.kt"
       - "app/src/test/java/com/nyxvault/app/ByteLevelBpeTokenizerParityTest.kt"
       - "app/src/test/java/com/nyxvault/app/ProgrammingPromptTest.kt"
-      - "app/src/test/java/com/nyxvault/app/AcademyEngineTest.kt"
 
 permissions:
   contents: read
