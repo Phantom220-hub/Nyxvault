@@ -201,12 +201,12 @@ class MainActivity : Activity() {
         // A greeting is conversation, not a research query. Never send it to the web scraper.
         if (isCasualGreeting(question)) {
             if (!brain.hasTransformer) {
-                addMessage("Привет! Я NYXVAULT. Чем займёмся?", false)
+                addMessage("Локальная модель NYXVAULT не загружена. Сначала импортируй актуальный файл модели.", false)
                 return
             }
             busy = true
             status.text = "● NYXVAULT THINKING • отвечаю локальной моделью..."
-            val greetingContext = conversationMemory.recent().takeLast(6).joinToString("\n") { row ->
+            val greetingContext = conversationMemory.recent().dropLast(1).takeLast(6).joinToString("\n") { row ->
                 (if (row.first) "Пользователь: " else "NYXVAULT: ") + row.second
             }
             Thread {
@@ -233,7 +233,7 @@ class MainActivity : Activity() {
         val relevantMemory = memoryStore.all().filter { fact ->
             tokenize(fact).intersect(questionTokens).size >= 2
         }.take(3)
-        val context = conversationMemory.recent().takeLast(6).joinToString("\n") { row ->
+        val context = conversationMemory.recent().dropLast(1).takeLast(6).joinToString("\n") { row ->
             (if (row.first) "Пользователь: " else "NYXVAULT: ") + row.second
         }
         busy = true
@@ -283,11 +283,11 @@ class MainActivity : Activity() {
             .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
             .trim()
             .replace(Regex("\\s+"), " ")
-        return normalized in setOf(
+        return setOf(
             "привет", "приветик", "здравствуй", "здравствуйте", "доброе утро",
             "добрый день", "добрый вечер", "салам", "салом", "ассалому алейкум",
             "салом алейкум", "hello", "hi", "hey"
-        )
+        ).any { greeting -> normalized == greeting || normalized.startsWith(greeting + " ") }
     }
 
     private fun addMessage(value: String, fromUser: Boolean) {
