@@ -50,7 +50,6 @@ class MainActivity : Activity() {
     private lateinit var voiceButton: Button
     private lateinit var modeButton: Button
     private var currentMode = "Обычный"
-    private var lastTopicQuestion = ""
     private var voiceOutput = false
     private var pendingSpeechLanguage = "ru-RU"
     private var tts: TextToSpeech? = null
@@ -76,14 +75,13 @@ class MainActivity : Activity() {
         reloadTransformer(notify = false)
         memoryStore = MemoryStore(this)
         conversationMemory = ConversationMemory(this)
-        lastTopicQuestion = conversationMemory.lastUserMessage()
         tts = TextToSpeech(this) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
             if (ttsReady) tts?.language = Locale("ru", "RU")
         }
         loadKnowledge()
         buildInterface()
-        addMessage("Привет! Я NYXVAULT — твой локальный ИИ. Мои ответы основаны на собственной базе знаний.\n\nСпроси, например: «Что такое Python?»", false)
+        addMessage("Привет! Я NYXVAULT. После загрузки модели я буду самостоятельно формировать ответы на твои сообщения.", false)
         updateStatus()
     }
 
@@ -198,78 +196,77 @@ class MainActivity : Activity() {
         input.text.clear()
         addMessage(question, true)
         if (handleMemoryCommand(question)) return
-        // A greeting is conversation, not a research query. Never send it to the web scraper.
-        if (isCasualGreeting(question)) {
-            if (!brain.hasTransformer) {
-                addMessage("Локальная модель NYXVAULT не загружена. Сначала импортируй актуальный файл модели.", false)
-                return
-            }
-            busy = true
-            status.text = "● NYXVAULT THINKING • отвечаю локальной моделью..."
-            val greetingContext = conversationMemory.recent().dropLast(1).takeLast(6).joinToString("\n") { row ->
-                (if (row.first) "Пользователь: " else "NYXVAULT: ") + row.second
-            }
-            Thread {
-                val generated = brain.generateReply(question, greetingContext)
-                runOnUiThread {
-                    addMessage(
-                        generated ?: "Модель не смогла сформировать ответ. Попробуй ещё раз.",
-                        false
-                    )
-                    busy = false
-                    updateStatus()
-                }
-            }.start()
-            return
+        val questionTokens = tokenize(question)
+        val wantsMemory = listOf("что ты помнишь", "покажи память", "мои заметки", "что сохранено")
+            .any { question.lowercase(Locale.ROOT).contains(it) }
+        val relevantMemory = if (wantsMemory) {
+            memoryStore.all()
+        } else {
+            memoryStore.all().filter { fact ->
+                tokenize(fact).intersect(questionTokens).size >= 2
+            }.take(3)
         }
-        val isFollowUp = listOf("а почему", "почему", "подробнее", "а пример", "пример", "а как", "что дальше", "и что", "чаро", "мисол").any {
-            question.lowercase(Locale.ROOT).startsWith(it)
-        }
-        val previousTopic = if (lastTopicQuestion.isNotBlank()) lastTopicQuestion else conversationMemory.recent().dropLast(1).lastOrNull { it.first }?.second.orEmpty()
-        val effectiveQuestion = if (isFollowUp && previousTopic.isNotBlank()) "$previousTopic $question" else question
-        if (!isFollowUp) lastTopicQuestion = question
-        brain.academyResponse(effectiveQuestion, currentMode == "Учитель")?.let { addMessage(it, false); return }
-        val questionTokens = tokenize(effectiveQuestion)
-        val relevantMemory = memoryStore.all().filter { fact ->
-            tokenize(fact).intersect(questionTokens).size >= 2
-        }.take(3)
         val context = conversationMemory.recent().dropLast(1).takeLast(6).joinToString("\n") { row ->
             (if (row.first) "Пользователь: " else "NYXVAULT: ") + row.second
         }
         busy = true
-        status.text = if (webEnabled) {
+        val shouldUseWeb = webEnabled && !isCasualGreeting(question)
+        status.text = if (shouldUseWeb) {
             "● NYXVAULT THINKING  •  ищу свежие источники..."
         } else {
             "● NYXVAULT THINKING  •  генерирую ответ локально..."
         }
         Thread {
-            var local = findAnswer(question, context + "\n" + relevantMemory.joinToString("\n"))
-            if (relevantMemory.isNotEmpty()) {
-                local += "\n\nКОНТЕКСТ ИЗ ТВОЕЙ ПАМЯТИ:\n" + relevantMemory.joinToString("\n")
+            val modeInstruction = when (currentMode) {
+                "Учитель" -> "Режим преподавателя: объясняй по шагам простым языком, приводи уместный пример и проверяй понимание."
+                "Разработчик" -> "Режим разработчика: разбирай техническую задачу, предлагай рабочее решение и отмечай важные ограничения."
+                "Исследователь" -> "Режим исследователя: отделяй подтверждённые факты от предположений и сравнивай источники."
+                "Детектив" -> "Режим анализа: проверяй логику, ищи противоречия и объясняй выводы."
+                else -> ""
             }
-            if (!webEnabled) {
-                runOnUiThread {
-                    addMessage(local, false)
-                    busy = false
-                    updateStatus()
-                }
-                return@Thread
+            val memoryContext = when {
+                relevantMemory.isNotEmpty() ->
+                    "Факты из личной памяти пользователя (используй только по смыслу):\n" + relevantMemory.joinToString("\n")
+                wantsMemory -> "Личная память пользователя пока пуста."
+                else -> ""
             }
+            val baseContext = listOf(modeInstruction, context, memoryContext)
+                .filter { it.isNotBlank() }
+                .joinToString("\n\n")
+
             val searchQuery = when (currentMode) {
-                "Учитель" -> "$effectiveQuestion пошаговое объяснение учебный материал"
-                "Разработчик" -> "$effectiveQuestion programming documentation code examples"
-                "Исследователь" -> "$effectiveQuestion research scientific sources"
-                "Детектив" -> "$effectiveQuestion logical analysis evidence contradictions"
-                else -> effectiveQuestion
+                "Учитель" -> "$question пошаговое объяснение учебный материал"
+                "Разработчик" -> "$question programming documentation code examples"
+                "Исследователь" -> "$question research scientific sources"
+                "Детектив" -> "$question logical analysis evidence contradictions"
+                else -> question
             }
-            val hits = try { WebResearch.search(searchQuery) } catch (_: Exception) { emptyList() }
-            runOnUiThread {
-                val response = if (hits.isEmpty()) {
-                    "$local\n\nНе удалось получить свежие данные из интернета. Проверь подключение или выключи WEB."
-                } else {
-                    val sources = hits.take(5).joinToString("\n\n") { "• ${it.title}\n${it.snippet}\n${it.url}" }
-                    "РЕЗУЛЬТАТ ИССЛЕДОВАНИЯ\nЯ нашёл материалы в интернете. Сверяй важные факты по первоисточникам.\n\nЛокальная база: $local\n\nИСТОЧНИКИ\n$sources\n\nВажно: это найденные страницы и краткие фрагменты, а не гарантия истинности. Для спорных тем нужно сравнивать несколько независимых источников."
+            val hits = if (shouldUseWeb) {
+                try { WebResearch.search(searchQuery) } catch (_: Exception) { emptyList() }
+            } else {
+                emptyList()
+            }
+            val webContext = if (hits.isEmpty()) "" else buildString {
+                append("МАТЕРИАЛЫ ИЗ ВЕБ-ПОИСКА (проверь их смысл и составь самостоятельный ответ):\n")
+                hits.take(5).forEach { hit ->
+                    append("Заголовок: ").append(hit.title).append("\n")
+                    append("Фрагмент: ").append(hit.snippet).append("\n")
+                    append("URL: ").append(hit.url).append("\n\n")
                 }
+            }
+            val answer = findAnswer(question, listOf(baseContext, webContext)
+                .filter { it.isNotBlank() }
+                .joinToString("\n\n"))
+            val response = buildString {
+                append(answer)
+                if (shouldUseWeb && hits.isEmpty()) {
+                    append("\n\nВеб-поиск не сработал. Ответ сформирован локальной моделью.")
+                } else if (hits.isNotEmpty()) {
+                    append("\n\nИСТОЧНИКИ\n")
+                    append(hits.take(5).joinToString("\n\n") { "• ${it.title}\n${it.url}" })
+                }
+            }
+            runOnUiThread {
                 addMessage(response, false)
                 busy = false
                 updateStatus()
@@ -440,11 +437,6 @@ class MainActivity : Activity() {
             val fact = q.substring(prefix.length).trim()
             if (fact.isBlank()) addMessage("Напиши факт после команды. Например: Запомни: я изучаю C++.", false)
             else addMessage(if (memoryStore.add(fact)) "Сохранил в локальную память: $fact" else "Этот факт уже есть в памяти.", false)
-            return true
-        }
-        if (listOf("что ты помнишь", "покажи память", "мои заметки", "что сохранено").any { lower.contains(it) }) {
-            val facts = memoryStore.all()
-            addMessage(if (facts.isEmpty()) "Пока память пуста. Напиши: «Запомни: ...»" else "МОЯ ДОЛГОВРЕМЕННАЯ ПАМЯТЬ\\n" + facts.mapIndexed { i, v -> "${i + 1}. $v" }.joinToString("\n"), false)
             return true
         }
         return false
