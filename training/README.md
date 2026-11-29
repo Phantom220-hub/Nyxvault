@@ -8,7 +8,7 @@ All model source code and training data live in this repository. The current mod
 - `training/finetune_instructions.py` performs resumable SFT and restores optimizer/RNG state from the canonical checkpoint.
 - `.github/workflows/model-inference-test.yml` is the only active model-training workflow. It reads the root bundle from Git LFS, adds validated data from `training/data/*.jsonl`, resumes directly from the bundle's `model.pt`, exports and checks ONNX inference, then updates the same `NYXVAULT_MODEL.zip` in `main`.
 - Push new JSONL training examples to `training/data/`, or start the workflow with GitHub Actions `workflow_dispatch`. Do not start separate SFT pipelines or publish independent checkpoint artifacts/releases.
-
+- The latest curated chat data is `training/data/chat_russian_balanced_v1.jsonl`; it is intended to improve ordinary Russian responses, not to claim that the model is already conversationally reliable.
 
 ## Tokenizer parity and live chat diagnostics
 
@@ -25,7 +25,7 @@ All model source code and training data live in this repository. The current mod
 - `train_tokenizer.py`: ByteLevel BPE tokenizer training.
 - `prepare_data.py`: prepares base-training text.
 - `evaluate.py`: validation metrics and prompt checks.
-- `finetune_instructions.py`: supervised instruction tuning with prompt-loss masking and resumable optimizer state.
+- `finetune_instructions.py`: supervised instruction tuning with prompt-token loss masking and resumable optimizer state.
 - `export_mobile.py`: exports the current checkpoint and matching Android tokenizer.
 - `data_schema.py` and `curriculum.py`: canonical instruction-data schema and topic validation.
 
