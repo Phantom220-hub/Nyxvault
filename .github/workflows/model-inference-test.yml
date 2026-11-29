@@ -119,7 +119,7 @@ jobs:
                           rejected[label+"_duplicate_id"]+=1
                           continue
                       rec["id"]=new_id
-                      rec["tags"]=["nyxvault_unified"]
+                      rec["tags"]=sorted(set([*rec.get("tags",[]),"nyxvault_unified"]))
                       rec["source"]=f"canonical corpus / {label}; original={rec.get('source','')}"
                       rows.append(rec)
                       seen_tasks.add(task)
