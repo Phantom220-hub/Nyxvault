@@ -204,9 +204,9 @@ jobs:
           session=ort.InferenceSession("/tmp/nyx-next/model.onnx",providers=["CPUExecutionProvider"])
           eos=tok.token_to_id("[EOS]")
           cases=[
-              ("greeting","### Level: 1\n### Topic: general-conversation\n### Task type: dialogue\n### Language: ru\n### Task\nПривет!\n### Solution\n"),
-              ("tokenizer","### Level: 1\n### Topic: basics\n### Task type: explain\n### Language: ru\n### Task\nОбъясни простыми словами, что делает токенизатор.\n### Solution\n"),
-              ("calculator","### Level: 1\n### Topic: python-basics\n### Task type: write_code\n### Language: python\n### Task\nНапиши простой калькулятор на Python.\n### Solution\n")
+              ("greeting","### Level: 1\n### Topic: input-output\n### Task type: dialogue\n### Language: ru\n### Task\nПривет!\n### Solution\n"),
+              ("tokenizer","### Level: 1\n### Topic: input-output\n### Task type: explain\n### Language: ru\n### Task\nОбъясни простыми словами, что делает токенизатор.\n### Solution\n"),
+              ("calculator","### Level: 1\n### Topic: functions-basics\n### Task type: write_code\n### Language: python\n### Task\nНапиши простой калькулятор на Python.\n### Solution\n")
           ]
           results=[]
           for name,prompt in cases:
@@ -278,6 +278,7 @@ jobs:
               "previous_manifest_checkpoint_step":previous.get("checkpoint_internal_step"),
               "checkpoint_internal_step":int(ckpt.get("step",-1))+1,
               "new_joint_sft_updates":800,
+              "dialogue_sampling_repeat":6,
               "continuous_training":"resumed directly from the previous bundle's model.pt including optimizer state",
               "training_corpus":report,
               "checkpoint_sha256":hashlib.sha256((dst/"model.pt").read_bytes()).hexdigest(),
