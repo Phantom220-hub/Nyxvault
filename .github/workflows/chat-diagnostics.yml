@@ -14,7 +14,10 @@ on:
       - "training/chat_eval_cases.jsonl"
       - "training/chat_only_eval_cases.jsonl"
       - "training/tokenizer_parity.py"
+      - "training/data_schema.py"
+      - "training/finetune_instructions.py"
       - "training/tests/test_chat_eval.py"
+      - "training/tests/test_sft_token_alignment.py"
       - "app/build.gradle"
       - "app/src/main/java/com/nyxvault/app/ByteLevelBpeTokenizer.kt"
       - "app/src/main/java/com/nyxvault/app/ProgrammingPrompt.kt"
@@ -91,10 +94,14 @@ jobs:
           cp artifacts/nyxvault_current/tokenizer_mobile.json app/src/main/assets/nyxvault_model/tokenizer_mobile.json
           python training/tokenizer_parity.py \
             --tokenizer artifacts/nyxvault_current/tokenizer.json \
+            --mobile-tokenizer artifacts/nyxvault_current/tokenizer_mobile.json \
             --output app/src/main/assets/nyxvault_model/tokenizer_parity_test.json
 
-      - name: Run evaluation unit tests
-        run: python -m unittest training.tests.test_chat_eval -v
+      - name: Run tokenizer, SFT alignment and evaluation unit tests
+        run: |
+          python -m unittest \
+            training.tests.test_chat_eval \
+            training.tests.test_sft_token_alignment -v
 
       - name: Set up Java and Gradle for Android tokenizer parity test
         uses: actions/setup-java@v4
