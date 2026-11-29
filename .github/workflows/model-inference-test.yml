@@ -246,7 +246,7 @@ jobs:
           cases=[
               ("greeting","### Level: 1\n### Topic: general-conversation\n### Task type: dialogue\n### Language: ru\n### Task\nПривет!\n### Solution\n"),
               ("tokenizer","### Level: 1\n### Topic: general-conversation\n### Task type: explain\n### Language: ru\n### Task\nОбъясни простыми словами, что делает токенизатор.\n### Solution\n"),
-              ("calculator","### Level: 1\n### Topic: functions-basics\n### Task type: write_code\n### Language: python\n### Task\nНапиши простой калькулятор на Python.\n### Solution\n")
+              ("slang","### Level: 1\n### Topic: general-conversation\n### Task type: explain\n### Language: ru\n### Task\nЧто значит выражение «го катку» в игровом чате?\n### Solution\n")
           ]
           results=[]
           for name,prompt in cases:
@@ -255,9 +255,6 @@ jobs:
               rng=random.Random(20261127)
               for _ in range(120):
                   logits=session.run(["logits"],{"input_ids":np.array([ids[-512:]],dtype=np.int64)})[0][0,-1]
-                  k=min(12,len(logits))
-                  candidates=np.argpartition(logits,-k)[-k:]
-                  candidates=sorted(candidates.tolist(),key=lambda i:float(logits[i]),reverse=True)
                   temperature=0.7
                   adjusted=logits.copy()
                   penalty=1.12
@@ -297,6 +294,12 @@ jobs:
           },ensure_ascii=False,indent=2))
           Path("/tmp/nyx-next/inference_test.json").write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding="utf-8")
           PY
+          python training/chat_eval.py \
+            --model /tmp/nyx-next/model.onnx \
+            --tokenizer /tmp/nyx-current/tokenizer.json \
+            --cases training/chat_only_eval_cases.jsonl \
+            --output /tmp/nyx-next/chat_eval_report.json \
+            --seed 20261129 --max-new-tokens 120
 
       - name: Assemble one canonical package while retaining the original base backup
         run: |
@@ -339,6 +342,9 @@ jobs:
               "new_joint_sft_updates":800,
               "dialogue_sampling_repeat":6,
               "synthetic_dialogue_sampling_cap_per_stage":1500,
+              "training_focus":"russian_chat_and_lexical_understanding_only",
+              "coding_phase":"deferred; code examples remain stored in the corpus but are excluded by --focus-dialogue",
+              "chat_evaluation":json.loads((dst/"chat_eval_report.json").read_text(encoding="utf-8")).get("summary",{}),
               "continuous_training":"resumed directly from the previous bundle's model.pt including optimizer state",
               "training_corpus":report,
               "checkpoint_sha256":hashlib.sha256((dst/"model.pt").read_bytes()).hexdigest(),
@@ -346,7 +352,7 @@ jobs:
           }
           (dst/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
           archive=Path("NYXVAULT_MODEL.zip")
-          members=["model.pt","model.onnx","tokenizer.json","tokenizer_mobile.json","base_step_600_backup.pt","training_corpus.jsonl","manifest.json","inference_test.json"]
+          members=["model.pt","model.onnx","tokenizer.json","tokenizer_mobile.json","base_step_600_backup.pt","training_corpus.jsonl","manifest.json","inference_test.json","chat_eval_report.json"]
           with ZipFile(archive,"w",ZIP_STORED,allowZip64=True) as z:
               for name in members:
                   p=dst/name
