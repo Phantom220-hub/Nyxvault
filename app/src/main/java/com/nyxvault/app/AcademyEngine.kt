@@ -56,7 +56,7 @@ object AcademyEngine {
 
     fun respond(text: String, teacherMode: Boolean = false): String? {
         val q = text.lowercase()
-        val explicit = listOf("урок", "объясни", "научи", "lesson").any { q.contains(it) }
+        val explicit = listOf("урок", "lesson").any { q.contains(it) }
         val quiz = listOf("тест", "практика", "quiz").any { q.contains(it) }
         if (!teacherMode && !explicit && !quiz) return null
         val index = when {
