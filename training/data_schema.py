@@ -62,7 +62,7 @@ TYPES_EXPECTING_CODE = frozenset({"write_code", "complete", "debug", "refactor"}
 
 LICENSES: Tuple[str, ...] = (
     "original",          # написано владельцем проекта
-    "mit", "apache-2.0", "bsd-2-clause", "bsd-3-clause", "cc0", "public-domain",
+    "mit", "apache-2.0", "bsd-2-clause", "bsd-3-clause", "cc0", "cc-by-4.0", "public-domain",
 )
 
 REQUIRED_FIELDS: Tuple[str, ...] = (
