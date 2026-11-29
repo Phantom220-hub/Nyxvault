@@ -57,9 +57,9 @@ def make_samples(path: Path, tokenizer, block_size: int, seed: int):
                 labels[:max(0, len(prompt_ids) - 1)] = [-100] * max(0, len(prompt_ids) - 1)
                 # Keep sequences compact; batch() pads dynamically.
                 sample = (input_ids, labels)
-                category = (rec.get("tags") or ["uncategorized"])[0]
-                # Hash-based stratification prevents a sorted dataset from putting
-                # only its first template into validation.
+                # Use the actual task type, not arbitrary tag order, for stratification.
+                # Dialogue is deliberately its own category so it can be balanced below.
+                category = rec["type"]
                 bucket = int(hashlib.sha256(rec["id"].encode()).hexdigest()[:8], 16) % 10
                 buckets[category]["valid" if bucket == 0 else "train"].append(sample)
             except Exception as exc:
@@ -76,12 +76,22 @@ def make_samples(path: Path, tokenizer, block_size: int, seed: int):
         if not group["train"]:
             group["train"].append(group["valid"].pop())
 
-    train = [sample for group in buckets.values() for sample in group["train"]]
-    valid = [sample for group in buckets.values() for sample in group["valid"]]
+    # Repeat dialogue examples during sampling so the much larger coding corpus
+    # does not drown out natural conversation. Validation remains unweighted.
+    train, valid = [], []
+    counts = {}
+    for key, value in sorted(buckets.items()):
+        repeat = 6 if key == "dialogue" else 1
+        train.extend(value["train"] * repeat)
+        valid.extend(value["valid"])
+        counts[key] = {
+            "train": len(value["train"]),
+            "sampling_repeat": repeat,
+            "effective_train": len(value["train"]) * repeat,
+            "validation": len(value["valid"]),
+        }
     if not train or not valid:
         raise ValueError("SFT train/validation split is empty.")
-    counts = {key: {"train": len(value["train"]), "validation": len(value["valid"])}
-              for key, value in sorted(buckets.items())}
     return train, valid, counts, pad_id
 
 
