@@ -22,7 +22,7 @@ def byte_state(value: Any) -> torch.Tensor:
     return torch.as_tensor(value, dtype=torch.uint8, device="cpu").contiguous()
 
 
-def make_samples(path: Path, tokenizer, block_size: int, seed: int):
+def make_samples(path: Path, tokenizer, block_size: int, seed: int, focus_dialogue: bool = False):
     eos_id, pad_id = tokenizer.token_to_id("[EOS]"), tokenizer.token_to_id("[PAD]")
     if eos_id is None or pad_id is None:
         raise ValueError("Tokenizer must contain [EOS] and [PAD].")
@@ -57,13 +57,20 @@ def make_samples(path: Path, tokenizer, block_size: int, seed: int):
                 labels[:max(0, len(prompt_ids) - 1)] = [-100] * max(0, len(prompt_ids) - 1)
                 # Keep sequences compact; batch() pads dynamically.
                 sample = (input_ids, labels)
-                # Keep dialogue separate while combining sparse technical task types.
-                # Several code task types have only one example and cannot form their
-                # own train/validation split.
-                if rec["type"] == "dialogue" and "tiny_russian_dialogs_39k" in rec.get("tags", []):
+                # In the first project phase, train only natural-language chat and
+                # lexical understanding. Preserve programming records in the archive
+                # for a later dedicated coding phase.
+                tags = set(rec.get("tags", []))
+                is_chat = rec["type"] == "dialogue" or "lexical_understanding" in tags
+                if focus_dialogue and not is_chat:
+                    continue
+
+                # Keep the older short synthetic Q/A set capped so it cannot drown out
+                # richer conversational and multi-turn sources.
+                if is_chat and "tiny_russian_dialogs_39k" in tags:
                     category = "synthetic_dialogue"
                 else:
-                    category = "dialogue" if rec["type"] == "dialogue" else "non_dialogue"
+                    category = "dialogue" if is_chat else "non_dialogue"
                 bucket = int(hashlib.sha256(rec["id"].encode()).hexdigest()[:8], 16) % 10
                 buckets[category]["valid" if bucket == 0 else "train"].append(sample)
             except Exception as exc:
@@ -89,7 +96,7 @@ def make_samples(path: Path, tokenizer, block_size: int, seed: int):
         if key == "synthetic_dialogue":
             # Keep all 39k rows in the canonical corpus, but train on a rotating
             # 6k slice per stage. The stage seed changes as the checkpoint advances.
-            cap = 6000
+            cap = 1500
             chooser = random.Random(seed + 39000)
             selected_train = chooser.sample(raw_train, cap) if len(raw_train) > cap else list(raw_train)
             repeat = 1
@@ -171,6 +178,7 @@ def main():
     p.add_argument("--seed", type=int, default=2026)
     p.add_argument("--allow-cpu", action="store_true", help="allow slow CPU training when CUDA is unavailable")
     p.add_argument("--reset-best-loss", action="store_true", help="reset best validation loss when the validation dataset changes")
+    p.add_argument("--focus-dialogue", action="store_true", help="train only Russian dialogue and lexical-understanding examples; retain other data for later phases")
     args = p.parse_args()
     if args.steps < 1 or args.max_steps < 1 or args.max_steps > args.steps:
         p.error("steps/max-steps must be positive and max-steps <= steps")
@@ -192,7 +200,7 @@ def main():
     from tokenizers import Tokenizer
     tokenizer = Tokenizer.from_file(args.tokenizer)
     train_samples, valid_samples, counts, _pad_id = make_samples(
-        Path(args.data), tokenizer, args.block_size, args.seed
+        Path(args.data), tokenizer, args.block_size, args.seed, focus_dialogue=args.focus_dialogue
     )
     print("Examples by category:", json.dumps(counts, ensure_ascii=False), flush=True)
     print(f"Total examples: {len(train_samples) + len(valid_samples)}; train={len(train_samples)}; validation={len(valid_samples)}", flush=True)
