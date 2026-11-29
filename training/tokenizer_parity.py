@@ -47,13 +47,17 @@ def validate_mobile_export(tokenizer: Tokenizer, mobile_path: str | Path) -> dic
         " ".join(pair) if isinstance(pair, list) else str(pair)
         for pair in model.get("merges", [])
     ]
+    normalizer = canonical.get("normalizer") or {}
+    pre_tokenizer = canonical.get("pre_tokenizer") or {}
     checks = {
         "vocab_matches": mobile.get("vocab") == model.get("vocab"),
         "merges_match": mobile.get("merges") == expected_merges,
         "unk_token_matches": mobile.get("unk_token") == model.get("unk_token", "[UNK]"),
         "eos_token_matches": mobile.get("eos_token") == "[EOS]",
-        "normalizer_matches": mobile.get("normalizer") == "NFKC",
-        "pre_tokenizer_matches": mobile.get("pre_tokenizer") == "ByteLevel",
+        "canonical_normalizer_is_nfkc": normalizer.get("type") == "NFKC",
+        "canonical_pre_tokenizer_is_bytelevel": pre_tokenizer.get("type") == "ByteLevel",
+        "normalizer_matches": mobile.get("normalizer") == normalizer.get("type") == "NFKC",
+        "pre_tokenizer_matches": mobile.get("pre_tokenizer") == pre_tokenizer.get("type") == "ByteLevel",
     }
     failed = [name for name, passed in checks.items() if not passed]
     if failed:
