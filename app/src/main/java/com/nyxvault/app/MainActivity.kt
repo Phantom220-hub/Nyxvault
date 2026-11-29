@@ -225,7 +225,7 @@ class MainActivity : Activity() {
         val isFollowUp = listOf("а почему", "почему", "подробнее", "а пример", "пример", "а как", "что дальше", "и что", "чаро", "мисол").any {
             question.lowercase(Locale.ROOT).startsWith(it)
         }
-        val previousTopic = if (lastTopicQuestion.isNotBlank()) lastTopicQuestion else conversationMemory.lastUserMessage()
+        val previousTopic = if (lastTopicQuestion.isNotBlank()) lastTopicQuestion else conversationMemory.recent().dropLast(1).lastOrNull { it.first }?.second.orEmpty()
         val effectiveQuestion = if (isFollowUp && previousTopic.isNotBlank()) "$previousTopic $question" else question
         if (!isFollowUp) lastTopicQuestion = question
         brain.academyResponse(effectiveQuestion, currentMode == "Учитель")?.let { addMessage(it, false); return }
@@ -243,7 +243,7 @@ class MainActivity : Activity() {
             "● NYXVAULT THINKING  •  генерирую ответ локально..."
         }
         Thread {
-            var local = findAnswer(effectiveQuestion, context + "\n" + relevantMemory.joinToString("\n"))
+            var local = findAnswer(question, context + "\n" + relevantMemory.joinToString("\n"))
             if (relevantMemory.isNotEmpty()) {
                 local += "\n\nКОНТЕКСТ ИЗ ТВОЕЙ ПАМЯТИ:\n" + relevantMemory.joinToString("\n")
             }
